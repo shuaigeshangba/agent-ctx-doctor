@@ -4,6 +4,7 @@
 [![npm version](https://img.shields.io/npm/v/agent-ctx-doctor.svg)](https://www.npmjs.com/package/agent-ctx-doctor)
 [![Node.js >= 18](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen.svg)](https://nodejs.org)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-blue.svg)](./package.json)
+[![Glama MCP](https://glama.ai/mcp/servers/shuaigeshangba/agent-ctx-doctor/badges/score.svg)](https://glama.ai/mcp/servers/shuaigeshangba/agent-ctx-doctor)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
 > **Dual-Dimension Real-Time Health Monitor, Anti-Degradation ("Context-Rot") Detector & Auto-Healer for AI Coding Agents (`Codex CLI`, `Claude Code`, `Cursor`, `Gemini CLI`) and Host Machines.**
@@ -91,6 +92,10 @@ Or add to `mcp.json` (Claude Code / Cursor):
 - `check_dual_health`: Structured JSON scores and findings for both Agent Cognitive Health and Host Machine Health.
 - `heal_workspace_context`: Shields unignored token hogs, modularizes oversized `AGENTS.md`, and creates `CONTEXT_HANDOFF.md`.
 - `create_fresh_handoff`: Writes a compact `CONTEXT_HANDOFF.md` state anchor before resetting a degraded session.
+
+### Glama MCP Directory & Online Inspector
+
+You can also browse `agent-ctx-doctor`'s tool schemas, check its server quality score on [Glama (`shuaigeshangba/agent-ctx-doctor`)](https://glama.ai/mcp/servers/shuaigeshangba/agent-ctx-doctor), or test the server online via [Glama MCP Inspector](https://glama.ai/mcp/inspector).
 
 ## CLI Reference
 
