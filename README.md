@@ -1,0 +1,115 @@
+# agent-ctx-doctor
+
+[![CI](https://github.com/shuaigeshangba/agent-ctx-doctor/actions/workflows/ci.yml/badge.svg)](https://github.com/shuaigeshangba/agent-ctx-doctor/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/agent-ctx-doctor.svg)](https://www.npmjs.com/package/agent-ctx-doctor)
+[![Node.js >= 18](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen.svg)](https://nodejs.org)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-blue.svg)](./package.json)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+
+> **Dual-Dimension Real-Time Health Monitor, Anti-Degradation ("Context-Rot") Detector & Auto-Healer for AI Coding Agents (`Codex CLI`, `Claude Code`, `Cursor`, `Gemini CLI`) and Host Machines.**
+
+[English](./README.md) | [简体中文](./README.zh-CN.md) | [Contributing](./CONTRIBUTING.md) | [MIT License](./LICENSE)
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/shuaigeshangba/agent-ctx-doctor/main/docs/terminal-preview.svg" alt="agent-ctx-doctor dual-dimension diagnostic output" width="880" />
+</p>
+
+Ever notice your AI coding agent suddenly **"dumbing down"** mid-session—forgetting rules from `AGENTS.md`, repeating the exact same broken edit 4 times in a row, burning through your weekly token quota in hours, or stalling on simple test runs?
+
+In real engineering workflows, perceived agent degradation comes from **two coupled dimensions**:
+
+1. **Dimension 1 — Agent Cognitive & Context Rot**: Silent `AGENTS.md` truncation (`32 KiB` hard cutoff in Codex CLI), contradictory prompt directives, unignored lockfiles or build directories destroying your Signal-to-Noise Ratio (SNR), downgraded `reasoning_effort`, or saturated 100k+ token session histories poisoned by failed diffs.
+2. **Dimension 2 — Host Machine Bottlenecks**: SSD swap thrashing, saturated CPU cores, tight disk headroom, high API gateway latency, or orphaned MCP / LSP / headless browser processes starving local tool execution.
+
+**`agent-ctx-doctor`** diagnoses **both dimensions in real time** and **cures context degradation in one command**—built with **zero external runtime dependencies** (`Node.js >= 18`).
+
+## Key Capabilities
+
+### 1. Agent Cognitive & Anti-Degradation Radar
+- **Silent Truncation Pinpointing**: Detects exact line cutoffs when `AGENTS.md` exceeds Codex CLI's `32 KiB` (`32,768 B`) limit, plus unclosed Markdown code fences and contradictory directives.
+- **Context Signal-to-Noise (SNR) Audit**: Calculates workspace token signal vs. noise and catches unignored build/engine caches (`dist/`, `node_modules/`, Unity `Library/`, oversized lockfiles).
+- **"Dumb-Down" & Loop Detection**: Flags accidental `reasoning_effort = "low"` config downgrades, high temperature settings, 100k+ token context rot, and repeated error/apology spirals in session transcripts.
+- **Live Canary Sanity Probe (`probe`)**: Runs a deterministic multi-constraint JSON + arithmetic + negative-constraint micro-benchmark against your configured API key (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`) to separate genuine model endpoint degradation from local context rot.
+
+### 2. Host Machine Real-Time Health
+- **True Instantaneous CPU & Core Load**: Dual-point CPU time-slice sampling plus core-normalized load averages.
+- **Accurate Cross-Platform Memory & Swap Pressure**: Parses native `vm_stat` + `sysctl vm.swapusage` on macOS and `MemAvailable` on Linux rather than naive free-memory counters.
+- **AI / MCP / LSP Process Footprint Radar**: Tracks total RAM and CPU consumed by active `codex`, `claude`, `mcp`, `tsserver`, `pyright`, `rust-analyzer`, and headless browser instances.
+- **Optional AI Gateway Latency Check (`--net`)**: Measures live HTTPS handshake latency to OpenAI, Anthropic, and GitHub gateways.
+
+### 3. One-Command Auto-Heal (`fix` & `handoff`)
+- Auto-generates tailored `.codexignore` and `.claudeignore` shields against detected token hogs.
+- Safely modularizes oversized `AGENTS.md` files into `docs/agent-rules/*` with an on-demand routing index (saving `AGENTS.backup.md` automatically).
+- Generates a compact `~1,200-token` **`CONTEXT_HANDOFF.md`** anchor capturing active Git branch, recent commits, dirty files, verified commands, and directory map—letting you open a fresh, full-IQ session with zero amnesia.
+
+### 4. Live Dual-Dimension Dashboard (`live`) & Built-In MCP Server (`mcp`)
+- Watch both dimensions update live in your terminal (`npx agent-ctx-doctor live`), or attach `agent-ctx-doctor mcp` so your coding agent can self-diagnose and self-heal over standard JSON-RPC 2.0 `stdio`.
+
+## Quick Start
+
+```bash
+# 1. Run full dual-dimension health diagnostic on current workspace
+npx agent-ctx-doctor
+
+# 2. Launch real-time live terminal monitor (refreshes every 2s)
+npx agent-ctx-doctor live
+
+# 3. Auto-cure context bloat, modularize truncated AGENTS.md, and build clean session handoff
+npx agent-ctx-doctor fix --init-agents
+
+# 4. Run anti-degradation Canary Sanity Probe
+npx agent-ctx-doctor probe
+
+# 5. Generate a fresh-session recovery snapshot whenever an agent starts looping
+npx agent-ctx-doctor handoff --note "Finish webhook retry tests"
+```
+
+## MCP Server Configuration
+
+Add to your project `.codex/config.toml`:
+
+```toml
+[mcp_servers.ctx_doctor]
+command = "npx"
+args = ["-y", "agent-ctx-doctor", "mcp"]
+```
+
+Or add to `mcp.json` (Claude Code / Cursor):
+
+```json
+{
+  "mcpServers": {
+    "agent-ctx-doctor": {
+      "command": "npx",
+      "args": ["-y", "agent-ctx-doctor", "mcp"]
+    }
+  }
+}
+```
+
+**Exposed MCP Tools:**
+- `check_dual_health`: Structured JSON scores and findings for both Agent Cognitive Health and Host Machine Health.
+- `heal_workspace_context`: Shields unignored token hogs, modularizes oversized `AGENTS.md`, and creates `CONTEXT_HANDOFF.md`.
+- `create_fresh_handoff`: Writes a compact `CONTEXT_HANDOFF.md` state anchor before resetting a degraded session.
+
+## CLI Reference
+
+| Command | Description |
+| :--- | :--- |
+| `agent-ctx-doctor check` | One-shot dual-dimension diagnostic report (default). Supports `--json` and `--net`. |
+| `agent-ctx-doctor live` | Real-time updating terminal dashboard (`--interval 2`, `--net`). |
+| `agent-ctx-doctor fix` | Auto-shield `.codexignore`/`.claudeignore`, modularize `>20 KiB` `AGENTS.md`, and emit `CONTEXT_HANDOFF.md` (`--dry-run`, `--init-agents`). |
+| `agent-ctx-doctor probe` | Diagnose session thrashing (`--session-log <path>`) and run live multi-constraint Canary Sanity Probe. |
+| `agent-ctx-doctor handoff` | Generate a compact `CONTEXT_HANDOFF.md` (`--note "<objective>"`) to cure long-session context rot in a fresh chat. |
+| `agent-ctx-doctor mcp` | Start JSON-RPC 2.0 `stdio` Model Context Protocol server. |
+
+## Development & Testing
+
+```bash
+npm test
+node ./bin/cli.js check
+```
+
+## License
+
+MIT — see [LICENSE](./LICENSE).

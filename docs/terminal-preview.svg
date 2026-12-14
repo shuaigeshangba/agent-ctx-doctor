@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="556" viewBox="0 0 920 556" role="img" aria-label="agent-ctx-doctor terminal diagnostic output">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#131922"/>
+      <stop offset="100%" stop-color="#0b0f14"/>
+    </linearGradient>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="110%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <rect x="16" y="14" width="888" height="524" rx="12" fill="url(#bgGrad)" stroke="#30363d" stroke-width="1.2" filter="url(#shadow)"/>
+  <path d="M16 26 a12 12 0 0 1 12 -12 h864 a12 12 0 0 1 12 12 v26 h-888 z" fill="#161b22"/>
+  <line x1="16" y1="52" x2="904" y2="52" stroke="#30363d" stroke-width="1"/>
+
+  <circle cx="38" cy="33" r="6" fill="#ff5f56"/>
+  <circle cx="58" cy="33" r="6" fill="#ffbd2e"/>
+  <circle cx="78" cy="33" r="6" fill="#27c93f"/>
+  <text x="460" y="37" text-anchor="middle" fill="#8b949e" font-family="SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5">zsh — npx agent-ctx-doctor --net</text>
+
+  <g font-family="SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="13" fill="#e6edf3">
+    <text x="36" y="80"><tspan fill="#3fb950" font-weight="bold">&gt;</tspan> <tspan fill="#58a6ff" font-weight="bold">checkout-service</tspan> <tspan fill="#8b949e">git:(main)</tspan> npx agent-ctx-doctor --net</text>
+
+    <text x="36" y="108" fill="#58a6ff" font-weight="bold">[agent-ctx-doctor] Dual-Dimension AI Agent &amp; Host Health Diagnostic</text>
+    <text x="36" y="128"><tspan fill="#8b949e">Workspace:</tspan> ~/workspace/checkout-service</text>
+    <text x="36" y="148"><tspan fill="#8b949e">Overall Synergy Health:</tspan> <tspan fill="#d29922" font-weight="bold">▲ DEGRADED RISK (58/100)</tspan></text>
+
+    <text x="36" y="178" fill="#58a6ff">┌── Dimension 1: Agent Cognitive &amp; Anti-Degradation Health  <tspan fill="#d29922" font-weight="bold">▲ AT RISK (61/100)</tspan></text>
+    <text x="36" y="198"><tspan fill="#58a6ff">│</tspan>  Degradation ("Dumb-Down") Risk : <tspan fill="#f85149" font-weight="bold">HIGH (Silent Truncation + Context Bloat)</tspan></text>
+    <text x="36" y="218"><tspan fill="#58a6ff">│</tspan>  Context Signal-to-Noise (SNR)  : <tspan fill="#d29922">██████████░░░░░░░░</tspan> 54% (Signal ~41,200 tok / Noise ~35,100 tok)</text>
+    <text x="36" y="238"><tspan fill="#58a6ff">│</tspan>  Context Shields                : .codexignore <tspan fill="#f85149">✘</tspan>  |  .claudeignore <tspan fill="#f85149">✘</tspan></text>
+    <text x="36" y="258"><tspan fill="#58a6ff">│</tspan>  Instruction [AGENTS.md       ] : <tspan fill="#f85149">██████████████</tspan> 38.4 KiB / 32.0 KiB (120%) <tspan fill="#f85149" font-weight="bold">TRUNCATED @ L614</tspan></text>
+    <text x="36" y="278" fill="#58a6ff">└──────────────────────────────────────────────────────────────────────────────────</text>
+
+    <text x="36" y="306" fill="#58a6ff">┌── Dimension 2: Host Machine Real-Time Health              <tspan fill="#d29922" font-weight="bold">▲ SWAP PRESSURE (54/100)</tspan></text>
+    <text x="36" y="326"><tspan fill="#58a6ff">│</tspan>  OS &amp; Uptime                    : Darwin arm64 • up 346h (10 cores) • API Gateway 94ms</text>
+    <text x="36" y="346"><tspan fill="#58a6ff">│</tspan>  CPU Instant Load               : <tspan fill="#3fb950">██████░░░░░░░░░░░░</tspan> 34% (loadavg: 4.12, 3.85, 3.40)</text>
+    <text x="36" y="366"><tspan fill="#58a6ff">│</tspan>  Memory Pressure &amp; Swap         : <tspan fill="#d29922">██████████████░░░░</tspan> 79% (6.6 GiB avail / 32.0 GiB • <tspan fill="#f85149">Swap 6.4 GiB</tspan>)</text>
+    <text x="36" y="386"><tspan fill="#58a6ff">│</tspan>  AI / MCP / LSP Process Radar   : 9 active (4 MCP, 3 tsserver) • <tspan fill="#d29922">4.8 GiB RAM</tspan></text>
+    <text x="36" y="406" fill="#58a6ff">└──────────────────────────────────────────────────────────────────────────────────</text>
+
+    <text x="36" y="434" font-weight="bold">Diagnostic Findings (3):</text>
+    <text x="36" y="454">  <tspan fill="#f85149" font-weight="bold">[CRITICAL]</tspan> AGENTS.md exceeds 32.0 KiB cutoff — lines 614..782 are silently dropped by Codex CLI</text>
+    <text x="36" y="474">  <tspan fill="#d29922" font-weight="bold">[WARN]</tspan>     Unignored build/lock bloat (dist/, pnpm-lock.yaml) burning ~35,100 noise tokens</text>
+    <text x="36" y="494">  <tspan fill="#d29922" font-weight="bold">[WARN]</tspan>     Elevated SSD Swap (6.4 GiB) + 4.8 GiB across orphaned MCP/LSP processes</text>
+
+    <text x="36" y="520" fill="#3fb950">&gt;&gt; Quick Cure: Run `npx agent-ctx-doctor fix` to shield bloat, modularize AGENTS.md &amp; write CONTEXT_HANDOFF.md</text>
+  </g>
+</svg>

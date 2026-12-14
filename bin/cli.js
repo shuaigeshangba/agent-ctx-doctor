@@ -1,0 +1,255 @@
+#!/usr/bin/env node
+import path from 'node:path';
+import { analyzeAgentHealth } from '../src/analyzers/agent-health.js';
+import { analyzeHostHealth } from '../src/analyzers/host-health.js';
+import { runLiveCanaryProbe } from '../src/analyzers/canary-probe.js';
+import {
+  runFullAutoHeal,
+  generateCleanHandoff,
+} from '../src/healers/auto-heal.js';
+import {
+  computeOverallHealth,
+  renderDualReport,
+} from '../src/ui/reporter.js';
+import { startMcpServer } from '../src/mcp/server.js';
+import { ansi, formatBytes } from '../src/utils/format.js';
+
+function parseArgs(argv) {
+  const args = argv.slice(2);
+  let command = 'check';
+  const flags = {
+    dir: process.cwd(),
+    json: false,
+    net: false,
+    dryRun: false,
+    initAgents: false,
+    interval: 2,
+    frames: 0, // 0 = infinite until Ctrl+C (useful for --frames 1 in CI tests)
+    sessionLog: null,
+    model: null,
+    note: '',
+    help: false,
+  };
+
+  let i = 0;
+  if (args[0] && !args[0].startsWith('-')) {
+    command = args[0];
+    i = 1;
+  }
+
+  for (; i < args.length; i++) {
+    const a = args[i];
+    if (a === '-h' || a === '--help') flags.help = true;
+    else if (a === '--json') flags.json = true;
+    else if (a === '--net') flags.net = true;
+    else if (a === '--dry-run') flags.dryRun = true;
+    else if (a === '--init-agents') flags.initAgents = true;
+    else if (a === '--watch' || a === '-w') command = 'live';
+    else if ((a === '-d' || a === '--dir') && args[i + 1]) flags.dir = path.resolve(args[++i]);
+    else if (a === '--interval' && args[i + 1]) flags.interval = Math.max(1, Number(args[++i]) || 2);
+    else if (a === '--frames' && args[i + 1]) flags.frames = Math.max(0, Number(args[++i]) || 0);
+    else if (a === '--session-log' && args[i + 1]) flags.sessionLog = path.resolve(args[++i]);
+    else if (a === '--model' && args[i + 1]) flags.model = args[++i];
+    else if (a === '--note' && args[i + 1]) flags.note = args[++i];
+  }
+
+  return { command, flags };
+}
+
+function printHelp() {
+  console.log(`
+${ansi.bold(ansi.cyan('🩺 agent-ctx-doctor'))} — Dual-Dimension Real-Time Health & Anti-Degradation Toolkit
+
+${ansi.bold('USAGE:')}
+  npx agent-ctx-doctor [command] [options]
+
+${ansi.bold('COMMANDS:')}
+  check      Run dual-dimension diagnostic (Agent Cognitive/Anti-Rot + Host Machine Health) [default]
+  live       Launch real-time dual-dimension terminal monitor (live CPU/RAM/Swap + Context Rot radar)
+  fix        Auto-cure degradation: shield token hogs (.codexignore/.claudeignore), modularize >32KiB AGENTS.md, create handoff
+  probe      Run anti-degradation Canary Sanity Probe (offline session loop check + optional live API reasoning check)
+  handoff    Generate a compact ~1.2k-token CONTEXT_HANDOFF.md to restart a degraded session with zero amnesia
+  mcp        Start built-in JSON-RPC 2.0 MCP server over stdio for Codex CLI / Claude Code / Cursor
+
+${ansi.bold('OPTIONS:')}
+  -d, --dir <path>         Target workspace directory (default: current directory)
+  --net                    Include live HTTPS latency probe to OpenAI / Anthropic / GitHub gateways
+  --session-log <file>     Analyze an agent session transcript for thrashing & context saturation
+  --init-agents            Initialize a clean starter AGENTS.md during \`fix\` if none exists
+  --dry-run                Preview \`fix\` actions without writing files
+  --interval <sec>         Refresh interval in seconds for \`live\` monitor (default: 2)
+  --model <name>           Override model name during \`probe\`
+  --note <text>            Attach custom objective note to \`handoff\`
+  --json                   Emit machine-readable JSON output
+  -h, --help               Show this help message
+`);
+}
+
+async function main() {
+  const { command, flags } = parseArgs(process.argv);
+
+  if (flags.help || command === 'help') {
+    printHelp();
+    return;
+  }
+
+  if (command === 'mcp') {
+    startMcpServer(flags.dir);
+    return;
+  }
+
+  if (command === 'check') {
+    const agent = analyzeAgentHealth(flags.dir, { sessionLogPath: flags.sessionLog });
+    const host = await analyzeHostHealth(flags.dir, { checkNetwork: flags.net });
+    const summary = computeOverallHealth(agent, host);
+
+    if (flags.json) {
+      console.log(JSON.stringify({ summary, agent, host }, null, 2));
+    } else {
+      console.log(renderDualReport(flags.dir, agent, host));
+    }
+    return;
+  }
+
+  if (command === 'live') {
+    let renderedFrames = 0;
+    let timer = null;
+    let running = false;
+
+    const tick = async () => {
+      if (running) return;
+      running = true;
+      try {
+        const agent = analyzeAgentHealth(flags.dir, { sessionLogPath: flags.sessionLog });
+        const host = await analyzeHostHealth(flags.dir, {
+          checkNetwork: flags.net,
+          cpuSampleMs: 160,
+        });
+        const output = renderDualReport(flags.dir, agent, host, {
+          isLive: true,
+          intervalSec: flags.interval,
+        });
+
+        if (process.stdout.isTTY) {
+          process.stdout.write('\x1b[2J\x1b[H');
+        }
+        process.stdout.write(output);
+        renderedFrames++;
+
+        if (flags.frames > 0 && renderedFrames >= flags.frames) {
+          if (timer) clearInterval(timer);
+          return;
+        }
+      } finally {
+        running = false;
+      }
+    };
+
+    await tick();
+    if (flags.frames === 0 || renderedFrames < flags.frames) {
+      timer = setInterval(tick, flags.interval * 1000);
+      process.on('SIGINT', () => {
+        clearInterval(timer);
+        console.log(ansi.gray('\nExited live health monitor.'));
+        process.exit(0);
+      });
+    }
+    return;
+  }
+
+  if (command === 'fix') {
+    const res = runFullAutoHeal(flags.dir, {
+      dryRun: flags.dryRun,
+      initAgents: flags.initAgents,
+      withHandoff: true,
+    });
+
+    if (flags.json) {
+      console.log(JSON.stringify(res, null, 2));
+      return;
+    }
+
+    console.log(`\n${ansi.bold(ansi.cyan('🩺 agent-ctx-doctor Auto-Heal Report'))}${flags.dryRun ? ansi.yellow(' (DRY RUN)') : ''}\n`);
+
+    if (res.shieldActions.length === 0) {
+      console.log(`  ${ansi.green('✔')} Context shields (.codexignore / .claudeignore) already up to date.`);
+    } else {
+      for (const act of res.shieldActions) {
+        console.log(`  ${ansi.green('✔')} ${act.type.toUpperCase()} ${ansi.bold(act.file)} (+${act.addedRulesCount} anti-bloat rules)`);
+      }
+    }
+
+    if (res.instructionAction) {
+      const ia = res.instructionAction;
+      if (ia.action === 'modularized') {
+        console.log(
+          `  ${ansi.green('✔')} MODULARIZED ${ansi.bold(ia.file)}: shrunk from ${formatBytes(ia.beforeBytes)} -> ${formatBytes(ia.afterBytes)} (backed up to ${ia.backupFile}, extracted ${ia.archivedCount} modules into docs/agent-rules/)`
+        );
+      } else if (ia.action === 'initialized') {
+        console.log(`  ${ansi.green('✔')} INITIALIZED clean starter ${ansi.bold('AGENTS.md')} (${formatBytes(ia.afterBytes)})`);
+      } else {
+        console.log(`  ${ansi.green('✔')} ${ia.file} is already compact (${formatBytes(ia.afterBytes)} <= 20 KiB budget).`);
+      }
+    } else {
+      console.log(`  ${ansi.cyan('ℹ')} No AGENTS.md present (pass \`--init-agents\` to generate a starter contract).`);
+    }
+
+    if (res.handoffAction) {
+      console.log(
+        `  ${ansi.green('✔')} GENERATED ${ansi.bold(res.handoffAction.outputFile)} (~${res.handoffAction.tokens} tokens on branch \`${res.handoffAction.gitBranch}\`) for instant fresh-session recovery.`
+      );
+    }
+    console.log('');
+    return;
+  }
+
+  if (command === 'handoff') {
+    const handoff = generateCleanHandoff(flags.dir, { taskNote: flags.note });
+    if (flags.json) {
+      console.log(JSON.stringify(handoff, null, 2));
+    } else {
+      console.log(
+        `\n${ansi.green('✔')} Created ${ansi.bold(handoff.outputFile)} (${formatBytes(handoff.bytes)} / ~${handoff.tokens} tokens).\n  Open a fresh Codex / Claude session and paste:\n  ${ansi.cyan(`"Read ${handoff.outputFile} and AGENTS.md first, then resume cleanly."`)}\n`
+      );
+    }
+    return;
+  }
+
+  if (command === 'probe') {
+    const agent = analyzeAgentHealth(flags.dir, { sessionLogPath: flags.sessionLog });
+    const liveProbe = await runLiveCanaryProbe({ model: flags.model });
+
+    if (flags.json) {
+      console.log(JSON.stringify({ localDegradation: agent.degradation, liveProbe }, null, 2));
+      return;
+    }
+
+    console.log(`\n${ansi.bold(ansi.cyan('🧪 Anti-Degradation ("Dumb-Down") Canary Probe'))}\n`);
+    console.log(
+      `  Local Degradation Risk : ${ansi.bold(agent.degradation.signals.degradationRiskLevel)} (SNR: ${agent.bloat.snrPct}%, Findings: ${agent.findings.length})`
+    );
+
+    if (!liveProbe.executedLive) {
+      console.log(`  Live Endpoint Canary   : ${ansi.yellow('SKIPPED')} (${liveProbe.reason})`);
+      console.log(`  Diagnosis              : ${ansi.gray(liveProbe.offlineVerdict)}\n`);
+    } else {
+      console.log(
+        `  Live Endpoint Canary   : ${liveProbe.passedAll ? ansi.green('PASSED 100%') : ansi.red(`DEGRADED (${liveProbe.score}%)`)} [${liveProbe.provider} • ${liveProbe.model} • ${liveProbe.latencyMs}ms]`
+      );
+      for (const c of liveProbe.checks) {
+        console.log(`    ${c.passed ? ansi.green('✔') : ansi.red('✘')} ${c.name}`);
+      }
+      console.log('');
+    }
+    return;
+  }
+
+  console.error(ansi.red(`Unknown command: ${command}`));
+  printHelp();
+  process.exit(1);
+}
+
+main().catch((err) => {
+  console.error(ansi.red(`Fatal error: ${err.message}`));
+  process.exit(1);
+});

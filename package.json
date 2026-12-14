@@ -1,0 +1,52 @@
+{
+  "name": "agent-ctx-doctor",
+  "version": "0.1.0",
+  "description": "Dual-dimension real-time health monitor, anti-degradation (context-rot) detector, and auto-healer for AI coding agents (Codex CLI, Claude Code, Cursor) and host machines.",
+  "type": "module",
+  "bin": {
+    "agent-ctx-doctor": "./bin/cli.js",
+    "ctx-doctor": "./bin/cli.js"
+  },
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node ./bin/cli.js",
+    "live": "node ./bin/cli.js live",
+    "test": "node --test test/*.test.js",
+    "check": "node ./bin/cli.js check"
+  },
+  "keywords": [
+    "codex",
+    "openai-codex",
+    "claude-code",
+    "agents-md",
+    "context-rot",
+    "llm-degradation",
+    "mcp",
+    "mcp-server",
+    "ai-coding",
+    "developer-tools",
+    "system-health",
+    "token-optimizer"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT",
+  "author": "shuaigeshangba",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shuaigeshangba/agent-ctx-doctor.git"
+  },
+  "homepage": "https://github.com/shuaigeshangba/agent-ctx-doctor#readme",
+  "bugs": {
+    "url": "https://github.com/shuaigeshangba/agent-ctx-doctor/issues"
+  }
+}
