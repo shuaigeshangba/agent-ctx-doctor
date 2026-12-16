@@ -11,6 +11,8 @@ import {
   buildCanarySuite,
   createDashboardController,
   detectProjectStack,
+  inspectGpuAndThermals,
+  inspectSsdHealth,
   runFullAutoHeal,
   terminateAgentProcess,
   handleRpcMethod,
@@ -278,4 +280,21 @@ test('Visual GUI Dashboard: serves local cockpit, enforces CSRF token, and runs 
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('Hardware Telemetry: inspects GPU, thermals, and SSD SMART lifespan index cleanly', () => {
+  const { gpu, thermals } = inspectGpuAndThermals();
+  assert.equal(typeof gpu.model, 'string');
+  assert.ok(gpu.utilizationPct >= 0 && gpu.utilizationPct <= 100);
+  assert.equal(typeof thermals.thermalState, 'string');
+
+  const ssd = inspectSsdHealth({
+    disk: { usedPct: 97 },
+    memory: { swapUsedBytes: 16 * 1024 ** 3 },
+    uptimeHours: 240,
+    nandTempC: 45,
+  });
+  assert.ok(ssd.healthScore >= 0 && ssd.healthScore <= 100);
+  assert.equal(ssd.swapAmplificationActive, true);
+  assert.equal(ssd.wearRisk, 'HIGH');
 });

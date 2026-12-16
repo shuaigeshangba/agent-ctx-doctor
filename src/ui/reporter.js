@@ -94,14 +94,24 @@ export function renderDualReport(rootDir, agent, host, { isLive = false, interva
     `${ansi.blue('│')}  OS & Uptime                    : ${host.platform} • up ${host.uptimeHours}h (${host.cpu.cores} cores)`
   );
   lines.push(
-    `${ansi.blue('│')}  CPU Instant Load               : ${renderBar(host.cpu.activePct, 18, { invertColor: true })} ${ansi.bold(`${host.cpu.activePct}%`)} ${ansi.gray(`(loadavg: ${host.cpu.load1}, ${host.cpu.load5}, ${host.cpu.load15})`)}`
+    `${ansi.blue('│')}  CPU Instant Load               : ${renderBar(host.cpu.activePct, 18, { invertColor: true })} ${ansi.bold(`${host.cpu.activePct}%`)}${host.cpu.tempC ? ansi.cyan(` • ${host.cpu.tempC}°C`) : ''} ${ansi.gray(`(loadavg: ${host.cpu.load1}, ${host.cpu.load5}, ${host.cpu.load15})`)}`
   );
+  if (host.gpu) {
+    lines.push(
+      `${ansi.blue('│')}  GPU Core & VRAM                : ${renderBar(host.gpu.utilizationPct, 18, { invertColor: true })} ${ansi.bold(`${host.gpu.utilizationPct}%`)}${host.gpu.tempC ? ansi.cyan(` • ${host.gpu.tempC}°C`) : ''} ${ansi.gray(`(${host.gpu.model}${host.gpu.vramUsedBytes ? ` • ${formatBytes(host.gpu.vramUsedBytes)} VRAM` : ''})`)}`
+    );
+  }
   lines.push(
     `${ansi.blue('│')}  Memory Pressure & Swap         : ${renderBar(host.memory.pressurePct, 18, { invertColor: true })} ${ansi.bold(`${host.memory.pressurePct}%`)} ${ansi.gray(`(${formatBytes(host.memory.availableBytes)} avail / ${formatBytes(host.memory.totalBytes)} • Swap ${formatBytes(host.memory.swapUsedBytes)})`)}`
   );
   if (host.disk.totalBytes > 0) {
     lines.push(
       `${ansi.blue('│')}  Workspace Disk Headroom        : ${renderBar(host.disk.usedPct, 18, { invertColor: true })} ${ansi.bold(`${host.disk.usedPct}%`)} ${ansi.gray(`(${formatBytes(host.disk.freeBytes)} free)`)}`
+    );
+  }
+  if (host.ssd) {
+    lines.push(
+      `${ansi.blue('│')}  SSD Health & Wear Index        : ${renderBar(host.ssd.healthScore, 18)} ${ansi.bold(`${host.ssd.healthScore}/100`)}${host.ssd.nandTempC ? ansi.cyan(` • ${host.ssd.nandTempC}°C`) : ''} ${ansi.gray(`(${host.ssd.summaryLabel})`)}`
     );
   }
   lines.push(

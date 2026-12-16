@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import https from 'node:https';
 import { execSync } from 'node:child_process';
 import { formatBytes } from '../utils/format.js';
+import { inspectGpuAndThermals, inspectSsdHealth } from './hardware-health.js';
 
 const AI_PROCESS_PATTERNS = [
   { label: 'Codex CLI', rx: /\bcodex\b/i },
@@ -370,6 +371,14 @@ export async function analyzeHostHealth(targetDir, { checkNetwork = false, cpuSa
   const memory = inspectMemoryAndSwap();
   const disk = inspectDiskSpace(targetDir);
   const processes = inspectAgentRelatedProcesses();
+  const uptimeHours = Number((os.uptime() / 3600).toFixed(1));
+  const { gpu, thermals } = inspectGpuAndThermals();
+  const ssd = inspectSsdHealth({
+    disk,
+    memory,
+    uptimeHours,
+    nandTempC: thermals.nandTempC,
+  });
 
   const findings = [];
   let score = 100;
@@ -489,15 +498,75 @@ export async function analyzeHostHealth(targetDir, { checkNetwork = false, cpuSa
     }
   }
 
+  // GPU & Thermal health evaluation
+  if (thermals.throttled || (thermals.cpuTempC && thermals.cpuTempC >= 92)) {
+    score -= 15;
+    findings.push({
+      id: 'HOST_THERMAL_THROTTLE',
+      severity: 'critical',
+      title: `CPU/SoC thermal throttling risk (${thermals.cpuTempC ? `${thermals.cpuTempC}°C` : thermals.thermalState})`,
+      detail: `High die temperatures trigger OS clock throttling and slow down local builds, shaders, and agent tool execution.`,
+      fixable: false,
+    });
+  } else if (thermals.cpuTempC && thermals.cpuTempC >= 82) {
+    score -= 6;
+    findings.push({
+      id: 'HOST_THERMAL_WARM',
+      severity: 'warn',
+      title: `Elevated CPU temperature (${thermals.cpuTempC}°C)`,
+      detail: `Sustained thermal load detected across CPU/GPU sensors.`,
+      fixable: false,
+    });
+  }
+
+  if (gpu.utilizationPct >= 88) {
+    score -= 8;
+    findings.push({
+      id: 'HOST_GPU_SATURATED',
+      severity: 'warn',
+      title: `High GPU load (${gpu.utilizationPct}% on ${gpu.model})`,
+      detail: `Active 3D viewport rendering or local GPU workloads are competing for unified memory bandwidth.`,
+      fixable: false,
+    });
+  }
+
+  // SSD Lifespan & Write-Amplification evaluation
+  if (!ssd.smartHealthy || ssd.mediaErrors > 0) {
+    score -= 30;
+    findings.push({
+      id: 'HOST_SSD_SMART_ERROR',
+      severity: 'critical',
+      title: `SSD hardware health alert (SMART: ${ssd.smartStatus}, Media Errors: ${ssd.mediaErrors})`,
+      detail: `Back up critical repositories immediately—hardware storage errors were reported by the block driver.`,
+      fixable: false,
+    });
+  } else if (ssd.swapAmplificationActive || ssd.dailyWriteGiB >= 300) {
+    score -= 8;
+    findings.push({
+      id: 'HOST_SSD_WEAR_AMPLIFICATION',
+      severity: 'warn',
+      title: `Accelerated SSD lifespan wear (~${ssd.dailyWriteGiB} GiB/day written; ${formatBytes(ssd.sessionWriteBytes)} this boot)`,
+      detail: `Heavy SSD Swap (${formatBytes(memory.swapUsedBytes)}) combined with ${disk.usedPct}% full disk triggers severe NAND write amplification. Rebooting and freeing 30+ GiB protects SSD longevity.`,
+      fixable: false,
+    });
+  }
+
   score = Math.max(0, Math.min(100, score));
 
   return {
     score,
     platform: `${os.type()} ${os.release()} (${os.arch()})`,
-    uptimeHours: Number((os.uptime() / 3600).toFixed(1)),
-    cpu,
+    uptimeHours,
+    cpu: {
+      ...cpu,
+      tempC: thermals.cpuTempC,
+      thermalState: thermals.thermalState,
+    },
+    gpu,
+    thermals,
     memory,
     disk,
+    ssd,
     processes,
     endpoints,
     findings,

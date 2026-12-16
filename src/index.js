@@ -31,6 +31,11 @@ export {
 } from './healers/auto-heal.js';
 
 export {
+  inspectGpuAndThermals,
+  inspectSsdHealth,
+} from './analyzers/hardware-health.js';
+
+export {
   computeOverallHealth,
   renderDualReport,
 } from './ui/reporter.js';

@@ -6,7 +6,7 @@ import { computeOverallHealth } from '../ui/reporter.js';
 
 const SERVER_INFO = {
   name: 'agent-ctx-doctor',
-  version: '0.2.0',
+  version: '0.3.0',
 };
 
 const TOOLS = [
