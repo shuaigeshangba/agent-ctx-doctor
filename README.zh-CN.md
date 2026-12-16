@@ -24,7 +24,7 @@
    - 后台残留十几个孤儿 MCP Server / 语言服务器（`tsserver`、`pyright`、`rust-analyzer`）/ 无头浏览器抢占内存；
    - 到 AI API 网关的网络延迟过高或抖动断流。
 
-**`agent-ctx-doctor`** 零外部运行时依赖，支持**本地可视化桌面控制台（`ui`）**、**终端实时双维监控**、**Unity / Godot / Unreal 游戏大工程专项防爆**、**金丝雀探针真假降智鉴别**与**一键自愈满血恢复**。
+**`agent-ctx-doctor`** 零外部运行时依赖，支持**原生 macOS 置顶悬浮桌面小组件（`AI健康小医生.app` + 顶部菜单栏常驻，平时极简显示，异常时脉冲告警按需展开）**、**显卡 GPU / CPU 芯片温度 / SSD 固态硬盘 SMART 寿命与写放大监测**、**Unity / Godot / Unreal 游戏大工程无损防爆（保留 `.unity` 与 `.meta` GUID 引用检索）**、**金丝雀探针真假降智鉴别**与**一键自愈满血恢复**。
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/shuaigeshangba/agent-ctx-doctor/main/docs/gui-preview.svg" alt="agent-ctx-doctor v0.2.0 可视化程序版界面" width="880" />

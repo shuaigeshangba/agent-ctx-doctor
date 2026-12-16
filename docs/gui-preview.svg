@@ -1,87 +1,154 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="460" viewBox="0 0 920 460" role="img" aria-label="agent-ctx-doctor v0.2.0 Visual GUI Cockpit">
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="390" viewBox="0 0 880 390" role="img" aria-label="agent-ctx-doctor v0.3.0 Always-on-Top Minimal Floating HUD">
   <defs>
-    <linearGradient id="gBg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#111a2e"/>
-      <stop offset="100%" stop-color="#090d16"/>
+    <linearGradient id="bgOuter" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d1527"/>
+      <stop offset="100%" stop-color="#070a12"/>
     </linearGradient>
-    <linearGradient id="gBtn" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#059669"/>
-      <stop offset="100%" stop-color="#16a34a"/>
+    <linearGradient id="cardBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#161f33"/>
+      <stop offset="100%" stop-color="#0b0f1a"/>
+    </linearGradient>
+    <linearGradient id="alertGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#3b1222"/>
+      <stop offset="100%" stop-color="#36210f"/>
     </linearGradient>
   </defs>
 
-  <rect x="10" y="10" width="900" height="440" rx="14" fill="url(#gBg)" stroke="#25324a" stroke-width="1.5"/>
+  <rect x="0" y="0" width="880" height="390" rx="16" fill="url(#bgOuter)"/>
 
-  <!-- Header -->
-  <rect x="30" y="26" width="34" height="34" rx="9" fill="#38bdf8"/>
-  <text x="47" y="49" text-anchor="middle" fill="#09111e" font-family="-apple-system, Segoe UI, sans-serif" font-size="18" font-weight="800">+</text>
-  <text x="76" y="42" fill="#e6edf7" font-family="-apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700">agent-ctx-doctor <tspan fill="#38bdf8" font-size="12">v0.2.0 GUI</tspan></text>
-  <text x="76" y="58" fill="#8ea0bc" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5">100% Local Offline AI Context Anti-Degradation &amp; Host Telemetry Cockpit</text>
+  <!-- Left Card: Calm Healthy Minimal Floating HUD -->
+  <text x="225" y="32" text-anchor="middle" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600">Calm Minimal Mode (Always-on-Top 396px HUD)</text>
+  <rect x="35" y="46" width="380" height="316" rx="20" fill="url(#cardBg)" stroke="#26344d" stroke-width="1.3"/>
 
-  <rect x="615" y="30" width="185" height="26" rx="13" fill="#0f291e" stroke="#22c55e" stroke-width="0.8"/>
-  <text x="707" y="47" text-anchor="middle" fill="#4ade80" font-family="-apple-system, Segoe UI, sans-serif" font-size="11" font-weight="600">100% Local • Zero Upload</text>
-  <rect x="810" y="30" width="76" height="26" rx="8" fill="#172033" stroke="#25324a"/>
-  <text x="848" y="47" text-anchor="middle" fill="#e6edf7" font-family="-apple-system, Segoe UI, sans-serif" font-size="11" font-weight="600">中文 / EN</text>
+  <!-- Topbar -->
+  <rect x="52" y="62" width="186" height="26" rx="13" fill="#1a253c" stroke="#2c3c59"/>
+  <text x="65" y="79" fill="#f1f5f9" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5" font-weight="600">dao-action-rpg</text>
+  <rect x="174" y="67" width="46" height="16" rx="8" fill="#12314d"/>
+  <text x="197" y="78" text-anchor="middle" fill="#7dd3fc" font-family="-apple-system, Segoe UI, sans-serif" font-size="9.5" font-weight="700">Unity</text>
 
-  <!-- Workspace Bar -->
-  <rect x="30" y="74" width="858" height="42" rx="10" fill="#111827" stroke="#25324a"/>
-  <text x="46" y="99" fill="#8ea0bc" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="12">Workspace: <tspan fill="#e6edf7">~/projects/crimson-rpg-client</tspan></text>
-  <rect x="650" y="83" width="96" height="24" rx="6" fill="#102a42" stroke="#38bdf8" stroke-width="0.8"/>
-  <text x="698" y="99" text-anchor="middle" fill="#7dd3fc" font-family="-apple-system, Segoe UI, sans-serif" font-size="11" font-weight="600">Unity Engine</text>
-  <rect x="756" y="83" width="118" height="24" rx="6" fill="url(#gBtn)"/>
-  <text x="815" y="99" text-anchor="middle" fill="#ffffff" font-family="-apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700">One-Click Heal</text>
+  <rect x="286" y="62" width="48" height="26" rx="8" fill="#12314d" stroke="#38bdf8" stroke-width="0.8"/>
+  <text x="310" y="79" text-anchor="middle" fill="#38bdf8" font-family="-apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700">Pin</text>
+  <rect x="340" y="62" width="58" height="26" rx="8" fill="#1a253c" stroke="#2c3c59"/>
+  <text x="369" y="79" text-anchor="middle" fill="#94a3b8" font-family="-apple-system, Segoe UI, sans-serif" font-size="11" font-weight="600">More v</text>
 
-  <!-- 3 Radial Gauges -->
-  <rect x="30" y="128" width="276" height="92" rx="12" fill="#111827" stroke="#25324a"/>
-  <circle cx="74" cy="174" r="26" stroke="#1e293b" stroke-width="7" fill="none"/>
-  <circle cx="74" cy="174" r="26" stroke="#22c55e" stroke-width="7" fill="none" stroke-dasharray="150 164" transform="rotate(-90 74 174)" stroke-linecap="round"/>
-  <text x="74" y="179" text-anchor="middle" fill="#22c55e" font-family="-apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800">94</text>
-  <text x="116" y="158" fill="#8ea0bc" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5" font-weight="600">Overall Synergy Health</text>
-  <text x="116" y="182" fill="#e6edf7" font-family="-apple-system, Segoe UI, sans-serif" font-size="21" font-weight="800">94 / 100</text>
-  <text x="116" y="199" fill="#4ade80" font-family="-apple-system, Segoe UI, sans-serif" font-size="11">Risk: LOW (Sharp &amp; Shielded)</text>
+  <!-- Hero -->
+  <circle cx="92" cy="138" r="32" stroke="#1e293b" stroke-width="7" fill="none"/>
+  <circle cx="92" cy="138" r="32" stroke="#10b981" stroke-width="7" fill="none" stroke-dasharray="188 201" transform="rotate(-90 92 138)" stroke-linecap="round"/>
+  <text x="92" y="140" text-anchor="middle" fill="#f8fafc" font-family="-apple-system, Segoe UI, sans-serif" font-size="20" font-weight="800">95</text>
+  <text x="92" y="154" text-anchor="middle" fill="#10b981" font-family="-apple-system, Segoe UI, sans-serif" font-size="9.5" font-weight="700">GOOD</text>
 
-  <rect x="321" y="128" width="276" height="92" rx="12" fill="#111827" stroke="#25324a"/>
-  <circle cx="365" cy="174" r="26" stroke="#1e293b" stroke-width="7" fill="none"/>
-  <circle cx="365" cy="174" r="26" stroke="#22c55e" stroke-width="7" fill="none" stroke-dasharray="160 164" transform="rotate(-90 365 174)" stroke-linecap="round"/>
-  <text x="365" y="179" text-anchor="middle" fill="#22c55e" font-family="-apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800">98</text>
-  <text x="407" y="158" fill="#8ea0bc" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5" font-weight="600">Dim 1: AI Cognitive Anti-Rot</text>
-  <text x="407" y="182" fill="#e6edf7" font-family="-apple-system, Segoe UI, sans-serif" font-size="21" font-weight="800">98 / 100</text>
-  <text x="407" y="199" fill="#8ea0bc" font-family="-apple-system, Segoe UI, sans-serif" font-size="11">SNR 97% • *.meta &amp; Library Shielded</text>
+  <text x="142" y="120" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5">AI Anti-Degradation</text>
+  <text x="396" y="120" text-anchor="end" fill="#10b981" font-family="-apple-system, Segoe UI, sans-serif" font-size="12.5" font-weight="700">98</text>
+  <rect x="142" y="127" width="254" height="6" rx="3" fill="#1e293b"/>
+  <rect x="142" y="127" width="248" height="6" rx="3" fill="#10b981"/>
 
-  <rect x="612" y="128" width="276" height="92" rx="12" fill="#111827" stroke="#25324a"/>
-  <circle cx="656" cy="174" r="26" stroke="#1e293b" stroke-width="7" fill="none"/>
-  <circle cx="656" cy="174" r="26" stroke="#f59e0b" stroke-width="7" fill="none" stroke-dasharray="142 164" transform="rotate(-90 656 174)" stroke-linecap="round"/>
-  <text x="656" y="179" text-anchor="middle" fill="#f59e0b" font-family="-apple-system, Segoe UI, sans-serif" font-size="14" font-weight="800">88</text>
-  <text x="698" y="158" fill="#8ea0bc" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5" font-weight="600">Dim 2: Host Machine Health</text>
-  <text x="698" y="182" fill="#e6edf7" font-family="-apple-system, Segoe UI, sans-serif" font-size="21" font-weight="800">88 / 100</text>
-  <text x="698" y="199" fill="#8ea0bc" font-family="-apple-system, Segoe UI, sans-serif" font-size="11">CPU 22% • Swap 1.1 GiB • 94ms API</text>
+  <text x="142" y="155" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5">Hardware &amp; Lifespan</text>
+  <text x="396" y="155" text-anchor="end" fill="#10b981" font-family="-apple-system, Segoe UI, sans-serif" font-size="12.5" font-weight="700">92</text>
+  <rect x="142" y="162" width="254" height="6" rx="3" fill="#1e293b"/>
+  <rect x="142" y="162" width="234" height="6" rx="3" fill="#10b981"/>
 
-  <!-- Dual Detail Panels -->
-  <rect x="30" y="234" width="420" height="196" rx="12" fill="#111827" stroke="#25324a"/>
-  <text x="48" y="260" fill="#e6edf7" font-family="-apple-system, Segoe UI, sans-serif" font-size="13.5" font-weight="700">Dimension 1 — Context &amp; Instruction Radar</text>
-  <text x="48" y="286" fill="#8ea0bc" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5">Context Signal-to-Noise Ratio (SNR): <tspan fill="#e6edf7" font-weight="700">97%</tspan></text>
-  <rect x="48" y="294" width="380" height="8" rx="4" fill="#1e293b"/>
-  <rect x="48" y="294" width="368" height="8" rx="4" fill="#22c55e"/>
+  <!-- 6 Micro Tiles -->
+  <rect x="52" y="188" width="110" height="54" rx="11" fill="#131c2e" stroke="#223049"/>
+  <text x="62" y="204" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">CPU &amp; Temp</text>
+  <circle cx="150" cy="200" r="3" fill="#34d399"/>
+  <text x="62" y="222" fill="#f1f5f9" font-family="-apple-system, Segoe UI, sans-serif" font-size="13.5" font-weight="700">21%</text>
+  <text x="62" y="235" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">44.2°C</text>
 
-  <text x="48" y="324" fill="#8ea0bc" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5">Instruction Budget (AGENTS.md): <tspan fill="#e6edf7" font-weight="700">6.4 KiB / 32.0 KiB (20% OK)</tspan></text>
-  <rect x="48" y="332" width="380" height="8" rx="4" fill="#1e293b"/>
-  <rect x="48" y="332" width="76" height="8" rx="4" fill="#22c55e"/>
+  <rect x="170" y="188" width="110" height="54" rx="11" fill="#131c2e" stroke="#223049"/>
+  <text x="180" y="204" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">GPU Core</text>
+  <circle cx="268" cy="200" r="3" fill="#34d399"/>
+  <text x="180" y="222" fill="#f1f5f9" font-family="-apple-system, Segoe UI, sans-serif" font-size="13.5" font-weight="700">6%</text>
+  <text x="180" y="235" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">43.9°C · 512M</text>
 
-  <text x="48" y="365" fill="#8ea0bc" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5">Context Shields: <tspan fill="#4ade80" font-weight="600">.codexignore [Active]</tspan>  |  <tspan fill="#4ade80" font-weight="600">.claudeignore [Active]</tspan></text>
-  <text x="48" y="388" fill="#8ea0bc" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5">20-Turn Noise Burn Saved: <tspan fill="#38bdf8" font-weight="700">~184,000 tokens saved ($0.46/session)</tspan></text>
-  <text x="48" y="411" fill="#4ade80" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5">Zero-Amnesia Handoff Ready: CONTEXT_HANDOFF.md (~1,120 tok)</text>
+  <rect x="288" y="188" width="110" height="54" rx="11" fill="#131c2e" stroke="#223049"/>
+  <text x="298" y="204" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">RAM Usage</text>
+  <circle cx="386" cy="200" r="3" fill="#34d399"/>
+  <text x="298" y="222" fill="#f1f5f9" font-family="-apple-system, Segoe UI, sans-serif" font-size="13.5" font-weight="700">54%</text>
+  <text x="298" y="235" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">14.7 GB free</text>
 
-  <rect x="468" y="234" width="420" height="196" rx="12" fill="#111827" stroke="#25324a"/>
-  <text x="486" y="260" fill="#e6edf7" font-family="-apple-system, Segoe UI, sans-serif" font-size="13.5" font-weight="700">Dimension 2 — Host Telemetry &amp; AI Process Cleaner</text>
-  <text x="486" y="286" fill="#8ea0bc" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5">CPU Core Load: <tspan fill="#e6edf7" font-weight="700">22% (10 cores)</tspan></text>
-  <rect x="486" y="294" width="380" height="8" rx="4" fill="#1e293b"/>
-  <rect x="486" y="294" width="84" height="8" rx="4" fill="#22c55e"/>
+  <rect x="52" y="250" width="110" height="54" rx="11" fill="#131c2e" stroke="#223049"/>
+  <text x="62" y="266" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">SSD Swap</text>
+  <circle cx="150" cy="262" r="3" fill="#34d399"/>
+  <text x="62" y="284" fill="#f1f5f9" font-family="-apple-system, Segoe UI, sans-serif" font-size="13.5" font-weight="700">0 B</text>
+  <text x="62" y="297" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">OK</text>
 
-  <text x="486" y="324" fill="#8ea0bc" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5">Memory &amp; SSD Swap: <tspan fill="#e6edf7" font-weight="700">58% (13.4 GiB free • Swap 1.1 GiB)</tspan></text>
-  <rect x="486" y="332" width="380" height="8" rx="4" fill="#1e293b"/>
-  <rect x="486" y="332" width="220" height="8" rx="4" fill="#22c55e"/>
+  <rect x="170" y="250" width="110" height="54" rx="11" fill="#131c2e" stroke="#223049"/>
+  <text x="180" y="266" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">SSD Lifespan</text>
+  <circle cx="268" cy="262" r="3" fill="#34d399"/>
+  <text x="180" y="284" fill="#f1f5f9" font-family="-apple-system, Segoe UI, sans-serif" font-size="13.5" font-weight="700">98pt</text>
+  <text x="180" y="297" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">45.0°C · SMART OK</text>
 
-  <text x="486" y="365" fill="#8ea0bc" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="11">TypeScript LSP #41820     2.4% CPU    612 MiB   [Terminate]</text>
-  <text x="486" y="387" fill="#8ea0bc" font-family="SFMono-Regular, Menlo, Consolas, monospace" font-size="11">MCP Server #41905         0.3% CPU     68 MiB   [Terminate]</text>
-  <text x="486" y="411" fill="#38bdf8" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5">OpenAI API: 94ms  •  Anthropic API: 108ms  •  GitHub: 62ms</text>
+  <rect x="288" y="250" width="110" height="54" rx="11" fill="#131c2e" stroke="#223049"/>
+  <text x="298" y="266" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">Context SNR</text>
+  <circle cx="386" cy="262" r="3" fill="#34d399"/>
+  <text x="298" y="284" fill="#f1f5f9" font-family="-apple-system, Segoe UI, sans-serif" font-size="13.5" font-weight="700">97%</text>
+  <text x="298" y="297" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">AGENTS.md 24%</text>
+
+  <rect x="52" y="316" width="346" height="30" rx="10" fill="#0d2822" stroke="#166534"/>
+  <text x="66" y="335" fill="#6ee7b7" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5" font-weight="600">● All Healthy · Guarding AI Context &amp; Hardware Live</text>
+
+  <!-- Right Card: Urgent Progressive-Disclosure Alert State -->
+  <text x="655" y="32" text-anchor="middle" fill="#fda4af" font-family="-apple-system, Segoe UI, sans-serif" font-size="12" font-weight="600">Urgent State (Pulses Only When Action Needed -> Click to Expand)</text>
+  <rect x="465" y="46" width="380" height="316" rx="20" fill="url(#cardBg)" stroke="#4c1d2e" stroke-width="1.3"/>
+
+  <rect x="482" y="62" width="186" height="26" rx="13" fill="#1a253c" stroke="#2c3c59"/>
+  <text x="495" y="79" fill="#f1f5f9" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5" font-weight="600">monorepo-client</text>
+  <rect x="716" y="62" width="48" height="26" rx="8" fill="#12314d" stroke="#38bdf8" stroke-width="0.8"/>
+  <text x="740" y="79" text-anchor="middle" fill="#38bdf8" font-family="-apple-system, Segoe UI, sans-serif" font-size="11" font-weight="700">Pin</text>
+  <rect x="770" y="62" width="58" height="26" rx="8" fill="#1a253c" stroke="#2c3c59"/>
+  <text x="799" y="79" text-anchor="middle" fill="#94a3b8" font-family="-apple-system, Segoe UI, sans-serif" font-size="11" font-weight="600">More v</text>
+
+  <circle cx="522" cy="138" r="32" stroke="#1e293b" stroke-width="7" fill="none"/>
+  <circle cx="522" cy="138" r="32" stroke="#f43f5e" stroke-width="7" fill="none" stroke-dasharray="92 201" transform="rotate(-90 522 138)" stroke-linecap="round"/>
+  <text x="522" y="140" text-anchor="middle" fill="#f8fafc" font-family="-apple-system, Segoe UI, sans-serif" font-size="20" font-weight="800">46</text>
+  <text x="522" y="154" text-anchor="middle" fill="#f43f5e" font-family="-apple-system, Segoe UI, sans-serif" font-size="9.5" font-weight="700">ALERT</text>
+
+  <text x="572" y="120" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5">AI Anti-Degradation</text>
+  <text x="826" y="120" text-anchor="end" fill="#f59e0b" font-family="-apple-system, Segoe UI, sans-serif" font-size="12.5" font-weight="700">58</text>
+  <rect x="572" y="127" width="254" height="6" rx="3" fill="#1e293b"/>
+  <rect x="572" y="127" width="147" height="6" rx="3" fill="#f59e0b"/>
+
+  <text x="572" y="155" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5">Hardware &amp; Lifespan</text>
+  <text x="826" y="155" text-anchor="end" fill="#f43f5e" font-family="-apple-system, Segoe UI, sans-serif" font-size="12.5" font-weight="700">34</text>
+  <rect x="572" y="162" width="254" height="6" rx="3" fill="#1e293b"/>
+  <rect x="572" y="162" width="86" height="6" rx="3" fill="#f43f5e"/>
+
+  <rect x="482" y="188" width="110" height="54" rx="11" fill="#231919" stroke="#f59e0b" stroke-width="0.9"/>
+  <text x="492" y="204" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">CPU &amp; Temp</text>
+  <circle cx="580" cy="200" r="3" fill="#f59e0b"/>
+  <text x="492" y="222" fill="#f1f5f9" font-family="-apple-system, Segoe UI, sans-serif" font-size="13.5" font-weight="700">78%</text>
+  <text x="492" y="235" fill="#fcd34d" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">84.5°C</text>
+
+  <rect x="600" y="188" width="110" height="54" rx="11" fill="#131c2e" stroke="#223049"/>
+  <text x="610" y="204" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">GPU Core</text>
+  <circle cx="698" cy="200" r="3" fill="#34d399"/>
+  <text x="610" y="222" fill="#f1f5f9" font-family="-apple-system, Segoe UI, sans-serif" font-size="13.5" font-weight="700">42%</text>
+  <text x="610" y="235" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">68.1°C · 4.2G</text>
+
+  <rect x="718" y="188" width="110" height="54" rx="11" fill="#27141d" stroke="#f43f5e" stroke-width="0.9"/>
+  <text x="728" y="204" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">RAM Usage</text>
+  <circle cx="816" cy="200" r="3" fill="#f43f5e"/>
+  <text x="728" y="222" fill="#f1f5f9" font-family="-apple-system, Segoe UI, sans-serif" font-size="13.5" font-weight="700">92%</text>
+  <text x="728" y="235" fill="#fda4af" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">2.4 GB free</text>
+
+  <rect x="482" y="250" width="110" height="54" rx="11" fill="#27141d" stroke="#f43f5e" stroke-width="0.9"/>
+  <text x="492" y="266" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">SSD Swap</text>
+  <circle cx="580" cy="262" r="3" fill="#f43f5e"/>
+  <text x="492" y="284" fill="#fda4af" font-family="-apple-system, Segoe UI, sans-serif" font-size="13.5" font-weight="700">18.4 GB</text>
+  <text x="492" y="297" fill="#fda4af" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">High Thrash</text>
+
+  <rect x="600" y="250" width="110" height="54" rx="11" fill="#231919" stroke="#f59e0b" stroke-width="0.9"/>
+  <text x="610" y="266" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">SSD Lifespan</text>
+  <circle cx="698" cy="262" r="3" fill="#f59e0b"/>
+  <text x="610" y="284" fill="#fcd34d" font-family="-apple-system, Segoe UI, sans-serif" font-size="13.5" font-weight="700">68pt</text>
+  <text x="610" y="297" fill="#fcd34d" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">355 GB/d Wear</text>
+
+  <rect x="718" y="250" width="110" height="54" rx="11" fill="#27141d" stroke="#f43f5e" stroke-width="0.9"/>
+  <text x="728" y="266" fill="#8b9bb4" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">Context SNR</text>
+  <circle cx="816" cy="262" r="3" fill="#f43f5e"/>
+  <text x="728" y="284" fill="#fda4af" font-family="-apple-system, Segoe UI, sans-serif" font-size="13.5" font-weight="700">41%</text>
+  <text x="728" y="297" fill="#fda4af" font-family="-apple-system, Segoe UI, sans-serif" font-size="10">TRUNCATED!</text>
+
+  <rect x="482" y="316" width="346" height="30" rx="10" fill="url(#alertGrad)" stroke="#f43f5e"/>
+  <text x="496" y="335" fill="#fda4af" font-family="-apple-system, Segoe UI, sans-serif" font-size="11.5" font-weight="700">! 3 Urgent Issues (18.4G Swap / AGENTS Cutoff) · Click to Cure v</text>
 </svg>

@@ -32,10 +32,11 @@ In real engineering workflows, perceived agent degradation comes from **two coup
 - **"Dumb-Down" & Loop Detection**: Flags accidental `reasoning_effort = "low"` config downgrades, high temperature settings, 100k+ token context rot, and repeated error/apology spirals in session transcripts.
 - **Live Canary Sanity Probe (`probe`)**: Runs a deterministic multi-constraint JSON + arithmetic + negative-constraint micro-benchmark against your configured API key (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`) to separate genuine model endpoint degradation from local context rot.
 
-### 2. Host Machine Real-Time Health
-- **True Instantaneous CPU & Core Load**: Dual-point CPU time-slice sampling plus core-normalized load averages.
-- **Accurate Cross-Platform Memory & Swap Pressure**: Parses native `vm_stat` + `sysctl vm.swapusage` on macOS and `MemAvailable` on Linux rather than naive free-memory counters.
-- **AI / MCP / LSP Process Footprint Radar**: Tracks total RAM and CPU consumed by active `codex`, `claude`, `mcp`, `tsserver`, `pyright`, `rust-analyzer`, and headless browser instances.
+### 2. Host Machine & Hardware Lifespan Telemetry
+- **True Instantaneous CPU Load & Die Temperature (`°C`)**: Dual-point CPU time-slice sampling plus real Apple Silicon `IOHIDEventSystemClient` die temperatures (zero `sudo` required) and thermal throttling state.
+- **Live GPU Core, VRAM & Temperature Radar**: Monitors GPU core utilization %, active VRAM allocation (`IOAccelerator` on Apple Silicon, `nvidia-smi` on Linux, WMI on Windows), and GPU die temperature.
+- **Accurate Memory, Swap & SSD Lifespan / Write-Amplification Index**: Parses native `vm_stat` + `sysctl vm.swapusage` on macOS and `MemAvailable` on Linux, verifies SSD SMART health & zero media errors, measures NAND flash temperature + daily write volume (`GiB/day`), and alerts when heavy Swap + >90% full disk triggers destructive NAND write amplification.
+- **AI / MCP / LSP Process Footprint Radar & Safe Cleaner**: Tracks RAM/CPU across active `codex`, `claude`, `mcp`, `tsserver`, `pyright`, `rust-analyzer`, `OmniSharp`, and headless browsers with guarded `SIGTERM` cleanup.
 - **Optional AI Gateway Latency Check (`--net`)**: Measures live HTTPS handshake latency to OpenAI, Anthropic, and GitHub gateways.
 
 ### 3. One-Command Auto-Heal (`fix` & `handoff`)
@@ -43,9 +44,10 @@ In real engineering workflows, perceived agent degradation comes from **two coup
 - Safely modularizes oversized `AGENTS.md` files into `docs/agent-rules/*` with an on-demand routing index (saving `AGENTS.backup.md` automatically).
 - Generates a compact `~1,200-token` **`CONTEXT_HANDOFF.md`** anchor capturing active Git branch, recent commits, dirty files, verified commands, and directory map—letting you open a fresh, full-IQ session with zero amnesia.
 
-### 4. Visual GUI Cockpit (`ui`), Live Dashboard (`live`) & Built-In MCP Server (`mcp`)
-- **New in `v0.2.0` — Local Visual GUI Application (`npx agent-ctx-doctor ui`)**: Launch a 100% offline (`127.0.0.1`), bilingual (English / 简体中文) visual dashboard with radial health gauges, workspace folder switcher, Unity/Godot/Unreal game-engine context shield presets, 20-turn token burn estimator, one-click Auto-Heal, and a safe orphaned MCP/LSP process cleaner—plus double-click desktop launchers in `launchers/` for macOS (`.command`) and Windows (`.bat`).
-- Watch both dimensions update live in your terminal (`npx agent-ctx-doctor live`), or attach `agent-ctx-doctor mcp` so your coding agent can self-diagnose and self-heal over standard JSON-RPC 2.0 `stdio`.
+### 4. Native Always-on-Top Floating HUD App (`v0.3.0`), Visual GUI (`ui`) & MCP Server (`mcp`)
+- **New in `v0.3.0` — Native macOS Always-on-Top Floating HUD & Menu Bar App (`npm run build:mac` / Releases `.zip`)**: Compiled native `AppKit` + `WebKit` floating desktop widget (`NSWindow.Level.floating`) with macOS top Menu Bar live score badge (`🩺 95`), native `NSOpenPanel` folder picker, and **progressive-disclosure minimal HUD**—calm and compact when healthy, pulsing to expand full prescriptions and one-click cures only when urgent issues arise.
+- **Surgical Game-Engine Shields (`Unity`, `Godot`, `Unreal`)**: Shields binary textures/audio/meshes and `Library/` caches while preserving `.unity`, `.prefab`, and `.meta` GUID script-reference searchability.
+- Launch via browser/chromeless window anywhere with `npx agent-ctx-doctor ui`, watch in terminal via `npx agent-ctx-doctor live`, or attach `agent-ctx-doctor mcp` over standard JSON-RPC 2.0 `stdio`.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/shuaigeshangba/agent-ctx-doctor/main/docs/gui-preview.svg" alt="agent-ctx-doctor v0.2.0 Visual GUI Cockpit" width="880" />
