@@ -313,7 +313,7 @@ function openNativeFolderDialog(startDir) {
     if (plat === 'darwin') {
       const escaped = safeDefault.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
       const script = [
-        'tell application "System Events" to activate',
+        'activate',
         `set chosenFolder to choose folder with prompt "请选择要体检的工程或游戏项目文件夹：" default location (POSIX file "${escaped}")`,
         'POSIX path of chosenFolder',
       ].join('\n');
@@ -1022,7 +1022,12 @@ function renderDashboardHtml(csrfToken) {
 
   async function runAutoHeal() {
     const curWs = (lastSnapshot && lastSnapshot.workspace) || '';
-    if (/\/(Desktop|Documents)$/i.test(curWs)) {
+    const isRootDesktopOrDocs =
+      curWs.endsWith('/Desktop') ||
+      curWs.endsWith('/Documents') ||
+      curWs.endsWith('\\\\Desktop') ||
+      curWs.endsWith('\\\\Documents');
+    if (isRootDesktopOrDocs) {
       const ok = window.confirm(
         lang === 'zh'
           ? '提示：当前选中的是「桌面/文稿」总目录而非单个项目文件夹。确定要在该总目录下直接生成屏蔽文件吗？（建议先点「选择文件夹」进入具体的游戏或代码工程）'

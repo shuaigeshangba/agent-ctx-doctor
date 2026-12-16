@@ -236,6 +236,11 @@ test('Visual GUI Dashboard: serves local cockpit, enforces CSRF token, and runs 
     assert.equal(htmlRes.status, 200);
     assert.ok(htmlRes.text.includes('Visual AI & Host Health Cockpit'));
 
+    // Compile embedded browser <script> with V8 to guarantee zero client-side JS syntax errors
+    const scriptMatch = htmlRes.text.match(/<script>([\s\S]*?)<\/script>/);
+    assert.ok(scriptMatch, 'Dashboard HTML must include inline <script>');
+    assert.doesNotThrow(() => new Function(scriptMatch[1]), 'Client-side <script> must have valid JS syntax');
+
     // Reject non-loopback Host header (DNS rebinding guard)
     const dnsRebindRes = await dispatch('GET', '/api/status', null, { host: 'evil.example.com' });
     assert.equal(dnsRebindRes.status, 403);
