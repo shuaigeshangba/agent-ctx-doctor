@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { analyzeAgentHealth } from '../analyzers/agent-health.js';
 import { analyzeHostHealth, terminateAgentProcess } from '../analyzers/host-health.js';
 import { runLiveCanaryProbe } from '../analyzers/canary-probe.js';
@@ -82,6 +82,28 @@ export function createDashboardController({ dir = process.cwd() } = {}) {
           activeDir = nextDir;
           const snapshot = await buildSnapshot(false);
           sendJson(res, 200, snapshot);
+          return;
+        }
+
+        if (pathname === '/api/pick-folder') {
+          const picked = await openNativeFolderDialog(activeDir);
+          if (!picked) {
+            sendJson(res, 200, { cancelled: true });
+            return;
+          }
+          activeDir = path.resolve(picked);
+          const snapshot = await buildSnapshot(false);
+          sendJson(res, 200, { cancelled: false, snapshot });
+          return;
+        }
+
+        if (pathname === '/api/list-dirs') {
+          const rawTarget = body.dir
+            ? path.resolve(String(body.dir).replace(/^~(?=$|\/|\\)/, os.homedir()))
+            : activeDir;
+          const safeTarget =
+            fs.existsSync(rawTarget) && fs.statSync(rawTarget).isDirectory() ? rawTarget : os.homedir();
+          sendJson(res, 200, listSubdirectoriesForBrowser(safeTarget));
           return;
         }
 
@@ -231,6 +253,106 @@ function discoverNearbyWorkspaces(currentDir) {
     // ignore
   }
   return Array.from(candidates);
+}
+
+function listSubdirectoriesForBrowser(currentDir) {
+  const home = os.homedir();
+  const shortcuts = [
+    { label: 'Desktop', labelZh: '🖥 桌面 (Desktop)', path: path.join(home, 'Desktop') },
+    { label: 'Home', labelZh: '🏠 主目录 (Home)', path: home },
+    { label: 'Documents', labelZh: '📄 文稿 (Documents)', path: path.join(home, 'Documents') },
+    { label: 'Downloads', labelZh: '⬇️ 下载 (Downloads)', path: path.join(home, 'Downloads') },
+  ].filter((s) => {
+    try {
+      return fs.existsSync(s.path) && fs.statSync(s.path).isDirectory();
+    } catch {
+      return false;
+    }
+  });
+
+  const parentDir = path.dirname(currentDir) !== currentDir ? path.dirname(currentDir) : null;
+  const folders = [];
+  try {
+    const entries = fs.readdirSync(currentDir, { withFileTypes: true });
+    for (const e of entries) {
+      if (!e.isDirectory() || e.name.startsWith('.')) continue;
+      const full = path.join(currentDir, e.name);
+      let badge = '';
+      try {
+        if (fs.existsSync(path.join(full, 'ProjectSettings', 'ProjectVersion.txt'))) badge = 'Unity';
+        else if (fs.existsSync(path.join(full, 'project.godot'))) badge = 'Godot';
+        else if (fs.existsSync(path.join(full, 'package.json'))) badge = 'Node';
+        else if (fs.existsSync(path.join(full, 'Cargo.toml'))) badge = 'Rust';
+        else if (fs.existsSync(path.join(full, 'pyproject.toml'))) badge = 'Python';
+        else if (fs.existsSync(path.join(full, '.git'))) badge = 'Git';
+      } catch {
+        // ignore
+      }
+      folders.push({ name: e.name, path: full, badge });
+    }
+  } catch {
+    // ignore permission errors on system folders
+  }
+
+  folders.sort((a, b) => (b.badge ? 1 : 0) - (a.badge ? 1 : 0) || a.name.localeCompare(b.name));
+
+  return {
+    currentDir,
+    parentDir,
+    isProtectedRoot: currentDir === home || currentDir === path.join(home, 'Desktop'),
+    shortcuts,
+    folders: folders.slice(0, 120),
+  };
+}
+
+function openNativeFolderDialog(startDir) {
+  return new Promise((resolve) => {
+    const plat = os.platform();
+    const safeDefault = fs.existsSync(startDir) ? startDir : os.homedir();
+
+    if (plat === 'darwin') {
+      const escaped = safeDefault.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      const script = [
+        'tell application "System Events" to activate',
+        `set chosenFolder to choose folder with prompt "请选择要体检的工程或游戏项目文件夹：" default location (POSIX file "${escaped}")`,
+        'POSIX path of chosenFolder',
+      ].join('\n');
+      execFile('osascript', ['-e', script], { timeout: 120_000 }, (err, stdout) => {
+        if (err || !stdout || !stdout.trim()) {
+          resolve(null);
+          return;
+        }
+        resolve(stdout.trim());
+      });
+      return;
+    }
+
+    if (plat === 'win32') {
+      const ps = [
+        'Add-Type -AssemblyName System.Windows.Forms;',
+        '$f = New-Object System.Windows.Forms.FolderBrowserDialog;',
+        '$f.Description = "Select project folder to diagnose";',
+        `$f.SelectedPath = ${JSON.stringify(safeDefault)};`,
+        'if ($f.ShowDialog() -eq "OK") { [Console]::Out.WriteLine($f.SelectedPath) }',
+      ].join(' ');
+      execFile('powershell', ['-NoProfile', '-Sta', '-Command', ps], { timeout: 120_000 }, (err, stdout) => {
+        if (err || !stdout || !stdout.trim()) {
+          resolve(null);
+          return;
+        }
+        resolve(stdout.trim());
+      });
+      return;
+    }
+
+    execFile('zenity', ['--file-selection', '--directory', `--filename=${safeDefault}/`], { timeout: 120_000 }, (err, stdout) => {
+      if (err || !stdout || !stdout.trim()) {
+        resolve(null);
+        return;
+      }
+      resolve(stdout.trim());
+    });
+  });
 }
 
 function openLocalUrl(url) {
@@ -395,6 +517,31 @@ function renderDashboardHtml(csrfToken) {
     background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.4);
     font-size: 13px; display: none; white-space: pre-wrap;
   }
+  .browser-drawer {
+    margin-top: 12px; padding: 16px 18px; border-radius: 13px;
+    background: #0d1424; border: 1px solid #38bdf8;
+    display: none;
+  }
+  .shortcut-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px;
+  }
+  .folder-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 8px; max-height: 290px; overflow-y: auto; padding-right: 4px;
+  }
+  .folder-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 11px; border-radius: 9px; background: var(--panel);
+    border: 1px solid var(--border); cursor: pointer; transition: all 0.14s ease;
+  }
+  .folder-card:hover { border-color: var(--cyan); background: var(--panel-2); }
+  .folder-name {
+    font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .folder-badge {
+    font-size: 10.5px; padding: 2px 6px; border-radius: 5px; font-weight: 700;
+    background: rgba(168, 85, 247, 0.2); color: #d8b4fe; flex-shrink: 0;
+  }
 </style>
 </head>
 <body>
@@ -417,10 +564,26 @@ function renderDashboardHtml(csrfToken) {
 
   <div class="ws-bar">
     <strong style="font-size:13px" id="t-ws-label">Workspace:</strong>
-    <input id="ws-input" class="ws-input" placeholder="/path/to/your/project" />
-    <select id="ws-select" class="btn" onchange="pickWorkspace(this.value)" style="max-width:210px"></select>
-    <button class="btn btn-primary" onclick="switchWorkspace()" id="t-scan-btn">Scan Folder</button>
+    <button class="btn btn-primary" onclick="pickNativeFolder()" id="btn-native-pick">📂 <span id="t-pick-native">Choose Folder...</span></button>
+    <button class="btn" onclick="toggleFolderDrawer()" id="btn-drawer">🗂 <span id="t-pick-visual">Visual Browser</span></button>
+    <input id="ws-input" class="ws-input" placeholder="/path/to/your/project" onkeydown="if(event.key==='Enter')switchWorkspace()" />
+    <button class="btn" onclick="switchWorkspace()" id="t-scan-btn">Scan Path</button>
     <div class="stack-tags" id="stack-tags"></div>
+  </div>
+
+  <div id="folder-drawer" class="browser-drawer">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+      <div>
+        <strong id="t-drawer-title" style="font-size:13.5px;color:var(--cyan)">Visual Project Folder Picker</strong>
+        <span id="drawer-cur-path" style="font-size:12px;color:var(--muted);margin-left:8px;font-family:monospace"></span>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-heal" onclick="selectCurrentBrowseDir()">✔ <span id="t-use-this-dir">Diagnose This Folder</span></button>
+        <button class="btn" onclick="toggleFolderDrawer()">✕</button>
+      </div>
+    </div>
+    <div class="shortcut-row" id="drawer-shortcuts"></div>
+    <div class="folder-grid" id="drawer-folders"></div>
   </div>
 
   <div id="toast" class="toast"></div>
@@ -504,7 +667,12 @@ function renderDashboardHtml(csrfToken) {
       liveOn: 'Live: 3s ON',
       net: 'Probe Latency',
       wsLabel: 'Workspace:',
-      scanBtn: 'Scan Folder',
+      pickNative: 'Choose Folder...',
+      pickVisual: 'Folder Navigator',
+      drawerTitle: 'Click a folder to open it, then click "Diagnose This Folder":',
+      useThisDir: 'Diagnose This Folder',
+      upDir: '⬆️ Up One Level',
+      scanBtn: 'Scan Path',
       overallTitle: 'Overall Synergy Health',
       agentTitle: 'Dim 1: AI Cognitive Anti-Rot',
       hostTitle: 'Dim 2: Host Machine Health',
@@ -533,7 +701,12 @@ function renderDashboardHtml(csrfToken) {
       liveOn: '实时刷新: 3秒',
       net: '测速 API 网关',
       wsLabel: '当前体检工程:',
-      scanBtn: '切换扫描目录',
+      pickNative: '选择文件夹(访达弹窗)...',
+      pickVisual: '网页内点选目录',
+      drawerTitle: '点击下方文件夹逐层进入（自动标注 Unity/Git/Node 项目），选好后点右上角「体检此目录」：',
+      useThisDir: '体检当前打开的这个目录',
+      upDir: '⬆️ 返回上一级目录',
+      scanBtn: '按路径扫描',
       overallTitle: '综合协同健康总分',
       agentTitle: '维度一：AI 认知与防降智健康度',
       hostTitle: '维度二：电脑宿主机实时健康度',
@@ -564,6 +737,10 @@ function renderDashboardHtml(csrfToken) {
     document.getElementById('t-live').textContent = liveTimer ? t.liveOn : t.liveOff;
     document.getElementById('t-net').textContent = t.net;
     document.getElementById('t-ws-label').textContent = t.wsLabel;
+    document.getElementById('t-pick-native').textContent = t.pickNative;
+    document.getElementById('t-pick-visual').textContent = t.pickVisual;
+    document.getElementById('t-drawer-title').textContent = t.drawerTitle;
+    document.getElementById('t-use-this-dir').textContent = t.useThisDir;
     document.getElementById('t-scan-btn').textContent = t.scanBtn;
     document.getElementById('t-overall-title').textContent = t.overallTitle;
     document.getElementById('t-agent-title').textContent = t.agentTitle;
@@ -667,14 +844,8 @@ function renderDashboardHtml(csrfToken) {
 
   function renderSnapshot(data) {
     const t = I18N[lang];
-    const { summary, agent, host, workspace, nearbyWorkspaces } = data;
+    const { summary, agent, host, workspace } = data;
     document.getElementById('ws-input').value = workspace;
-
-    const sel = document.getElementById('ws-select');
-    sel.innerHTML = (nearbyWorkspaces || []).map((p) => {
-      const base = p.split(/[\\/]/).filter(Boolean).pop() || p;
-      return '<option value="' + esc(p) + '"' + (p === workspace ? ' selected' : '') + '>📁 ' + esc(base) + '</option>';
-    }).join('');
 
     const tags = (agent.bloat.projectStack && agent.bloat.projectStack.tags) || [];
     document.getElementById('stack-tags').innerHTML = tags.map((tg) => '<span class="tag">' + esc(tg) + '</span>').join('');
@@ -771,13 +942,94 @@ function renderDashboardHtml(csrfToken) {
     }
   }
 
-  function pickWorkspace(val) {
-    if (!val) return;
-    document.getElementById('ws-input').value = val;
-    switchWorkspace();
+  let currentBrowseDir = '';
+
+  async function pickNativeFolder() {
+    const btn = document.getElementById('btn-native-pick');
+    const oldHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = lang === 'zh' ? '📂 请在弹出的系统窗口中选择文件夹...' : '📂 Waiting for OS folder dialog...';
+    try {
+      const res = await apiPost('/api/pick-folder', {});
+      if (!res.cancelled && res.snapshot) {
+        lastSnapshot = res.snapshot;
+        renderSnapshot(res.snapshot);
+        document.getElementById('folder-drawer').style.display = 'none';
+        showToast((lang === 'zh' ? '✔ 已切换并体检项目：' : '✔ Switched workspace to: ') + res.snapshot.workspace, false);
+      }
+    } catch (e) {
+      showToast(e.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = oldHtml;
+      applyLang();
+    }
+  }
+
+  async function toggleFolderDrawer() {
+    const drawer = document.getElementById('folder-drawer');
+    if (drawer.style.display === 'block') {
+      drawer.style.display = 'none';
+      return;
+    }
+    drawer.style.display = 'block';
+    await browseToDir(document.getElementById('ws-input').value.trim() || '');
+  }
+
+  async function browseToDir(targetDir) {
+    try {
+      const data = await apiPost('/api/list-dirs', { dir: targetDir });
+      currentBrowseDir = data.currentDir;
+      document.getElementById('drawer-cur-path').textContent = data.currentDir;
+
+      const t = I18N[lang];
+      let scHtml = '';
+      if (data.parentDir) {
+        scHtml += '<button class="btn" onclick="browseToDir(' + JSON.stringify(data.parentDir).replace(/"/g, '&quot;') + ')">' + esc(t.upDir) + '</button>';
+      }
+      for (const sc of data.shortcuts || []) {
+        const lbl = lang === 'zh' ? sc.labelZh : '📁 ' + sc.label;
+        scHtml += '<button class="btn" onclick="browseToDir(' + JSON.stringify(sc.path).replace(/"/g, '&quot;') + ')">' + esc(lbl) + '</button>';
+      }
+      document.getElementById('drawer-shortcuts').innerHTML = scHtml;
+
+      if (!data.folders || data.folders.length === 0) {
+        document.getElementById('drawer-folders').innerHTML =
+          '<div style="color:var(--muted);font-size:12.5px;padding:8px">' +
+          (lang === 'zh' ? '此目录下没有子文件夹，可直接点击右上角「体检当前打开的这个目录」。' : 'No subfolders here — click "Diagnose This Folder" above.') +
+          '</div>';
+      } else {
+        document.getElementById('drawer-folders').innerHTML = data.folders.map((f) => {
+          const qPath = JSON.stringify(f.path).replace(/"/g, '&quot;');
+          const badgeHtml = f.badge ? '<span class="folder-badge">' + esc(f.badge) + '</span>' : '';
+          return '<div class="folder-card" onclick="browseToDir(' + qPath + ')" title="' + esc(f.path) + '">' +
+            '<span class="folder-name">📁 ' + esc(f.name) + '</span>' +
+            badgeHtml +
+            '</div>';
+        }).join('');
+      }
+    } catch (e) {
+      showToast(e.message, true);
+    }
+  }
+
+  async function selectCurrentBrowseDir() {
+    if (!currentBrowseDir) return;
+    document.getElementById('ws-input').value = currentBrowseDir;
+    document.getElementById('folder-drawer').style.display = 'none';
+    await switchWorkspace();
   }
 
   async function runAutoHeal() {
+    const curWs = (lastSnapshot && lastSnapshot.workspace) || '';
+    if (/\/(Desktop|Documents)$/i.test(curWs)) {
+      const ok = window.confirm(
+        lang === 'zh'
+          ? '提示：当前选中的是「桌面/文稿」总目录而非单个项目文件夹。确定要在该总目录下直接生成屏蔽文件吗？（建议先点「选择文件夹」进入具体的游戏或代码工程）'
+          : 'Notice: You currently have your root Desktop/Documents folder selected rather than a single project. Proceed anyway?'
+      );
+      if (!ok) return;
+    }
     try {
       const res = await apiPost('/api/heal', { initAgents: true });
       lastSnapshot = res.snapshot;

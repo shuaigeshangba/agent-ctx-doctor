@@ -250,6 +250,17 @@ test('Visual GUI Dashboard: serves local cockpit, enforces CSRF token, and runs 
     const blockedRes = await dispatch('POST', '/api/heal', {});
     assert.equal(blockedRes.status, 403);
 
+    // Verify visual directory browser API lists subdirectories with stack badges
+    fs.mkdirSync(path.join(dir, 'sub-unity', 'ProjectSettings'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'sub-unity', 'ProjectSettings', 'ProjectVersion.txt'), 'm_EditorVersion: 6000.0\n');
+    const listRes = await dispatch('POST', '/api/list-dirs', { dir }, {
+      'x-doctor-token': controller.csrfToken,
+    });
+    assert.equal(listRes.status, 200);
+    const listJson = JSON.parse(listRes.text);
+    assert.equal(listJson.currentDir, dir);
+    assert.ok(listJson.folders.some((f) => f.name === 'sub-unity' && f.badge === 'Unity'));
+
     // Verify authenticated POST /api/heal cures workspace
     const healRes = await dispatch('POST', '/api/heal', { initAgents: true }, {
       'x-doctor-token': controller.csrfToken,
