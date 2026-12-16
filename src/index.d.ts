@@ -32,4 +32,12 @@ export function analyzeHostHealth(targetDir: string, options?: { checkNetwork?: 
 export function runFullAutoHeal(rootDir: string, options?: { dryRun?: boolean; initAgents?: boolean; withHandoff?: boolean }): Record<string, unknown>;
 export function generateCleanHandoff(rootDir: string, options?: { outputFile?: string; taskNote?: string }): Record<string, unknown>;
 export function runLiveCanaryProbe(options?: { apiKey?: string; provider?: 'openai' | 'anthropic' | null; model?: string | null }): Promise<Record<string, unknown>>;
+export function detectProjectStack(rootDir: string): { tags: string[]; isGameEngine: boolean; primaryEngine: string | null };
+export function terminateAgentProcess(pid: number): { terminated: boolean; pid: number; category: string; freedRssBytes: number };
+export function startGuiDashboard(options?: { dir?: string; port?: number; openBrowser?: boolean }): Promise<{
+  url: string;
+  port: number;
+  csrfToken: string;
+  close: () => Promise<void>;
+}>;
 export function startMcpServer(defaultWorkspaceDir?: string): void;

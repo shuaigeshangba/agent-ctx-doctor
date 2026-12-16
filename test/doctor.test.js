@@ -3,12 +3,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import {
   CODEX_AGENTS_HARD_LIMIT_BYTES,
   analyzeAgentHealth,
   analyzeHostHealth,
   buildCanarySuite,
+  createDashboardController,
+  detectProjectStack,
   runFullAutoHeal,
+  terminateAgentProcess,
   handleRpcMethod,
 } from '../src/index.js';
 
@@ -157,4 +161,105 @@ test('MCP Server: responds to initialize, tools/list, and tools/call check_dual_
   assert.ok(typeof payload.summary.overallScore === 'number');
   assert.ok(typeof payload.agent.score === 'number');
   assert.ok(typeof payload.host.score === 'number');
+});
+
+test('Game Engine Stack: detects Unity project .meta noise hazard, estimates 20-turn token waste, and heals with Unity shields', () => {
+  const dir = makeTempWorkspace('ctx-unity-test-');
+  try {
+    fs.mkdirSync(path.join(dir, 'ProjectSettings'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'ProjectSettings', 'ProjectVersion.txt'), 'm_EditorVersion: 6000.0.23f1\n', 'utf8');
+    fs.mkdirSync(path.join(dir, 'Assets', 'Scripts'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'Assets', 'Scripts', 'PlayerController.cs'), 'public class PlayerController {}\n', 'utf8');
+
+    for (let i = 0; i < 15; i++) {
+      fs.writeFileSync(path.join(dir, 'Assets', 'Scripts', `Item${i}.cs.meta`), `guid: 000000000000000${i}\n`.repeat(15), 'utf8');
+    }
+
+    const stack = detectProjectStack(dir);
+    assert.equal(stack.isGameEngine, true);
+    assert.equal(stack.primaryEngine, 'Unity');
+
+    const before = analyzeAgentHealth(dir);
+    const ids = new Set(before.findings.map((f) => f.id));
+    assert.ok(ids.has('CTX_GAME_ENGINE_HAZARD'), 'Should detect unshielded Unity .meta hazard');
+    assert.ok(before.bloat.tokenBurnEstimate.wastedTokensPer20Turns > 0);
+
+    runFullAutoHeal(dir, { initAgents: true, withHandoff: false });
+    const codexIgnore = fs.readFileSync(path.join(dir, '.codexignore'), 'utf8');
+    assert.ok(codexIgnore.includes('*.meta'), 'Unity auto-heal should shield *.meta GUID files');
+    assert.ok(codexIgnore.includes('UserSettings/'), 'Unity auto-heal should shield UserSettings/');
+
+    const after = analyzeAgentHealth(dir);
+    const afterIds = new Set(after.findings.map((f) => f.id));
+    assert.ok(!afterIds.has('CTX_GAME_ENGINE_HAZARD'), 'Unity hazard should be resolved after heal');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Process Cleaner Guard: refuses to terminate invalid, system, or self PIDs', () => {
+  assert.throws(() => terminateAgentProcess(1), /protected PID/i);
+  assert.throws(() => terminateAgentProcess(process.pid), /protected PID/i);
+  assert.throws(() => terminateAgentProcess(99999999), /not an active AI\/MCP\/LSP process/i);
+});
+
+test('Visual GUI Dashboard: serves local cockpit, enforces CSRF token, and runs one-click auto-heal', async () => {
+  const dir = makeTempWorkspace('ctx-gui-test-');
+  fs.mkdirSync(path.join(dir, 'dist'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'dist', 'heavy.bundle.js'), 'z'.repeat(160_000), 'utf8');
+
+  const controller = createDashboardController({ dir });
+
+  async function dispatch(method, url, body = null, headers = {}) {
+    const payload = body ? JSON.stringify(body) : '';
+    const req = Readable.from(payload ? [Buffer.from(payload)] : []);
+    req.method = method;
+    req.url = url;
+    req.headers = { host: '127.0.0.1:4789', ...headers };
+
+    let statusCode = 200;
+    let out = '';
+    const res = {
+      writeHead(code) {
+        statusCode = code;
+      },
+      end(chunk = '') {
+        out += chunk;
+      },
+    };
+    await controller.handleRequest(req, res);
+    return { status: statusCode, text: out };
+  }
+
+  try {
+    const htmlRes = await dispatch('GET', '/');
+    assert.equal(htmlRes.status, 200);
+    assert.ok(htmlRes.text.includes('Visual AI & Host Health Cockpit'));
+
+    // Reject non-loopback Host header (DNS rebinding guard)
+    const dnsRebindRes = await dispatch('GET', '/api/status', null, { host: 'evil.example.com' });
+    assert.equal(dnsRebindRes.status, 403);
+
+    const statusRes = await dispatch('GET', '/api/status');
+    assert.equal(statusRes.status, 200);
+    const statusJson = JSON.parse(statusRes.text);
+    assert.equal(statusJson.workspace, dir);
+    assert.ok(typeof statusJson.summary.overallScore === 'number');
+
+    // Verify CSRF protection blocks unauthenticated POST
+    const blockedRes = await dispatch('POST', '/api/heal', {});
+    assert.equal(blockedRes.status, 403);
+
+    // Verify authenticated POST /api/heal cures workspace
+    const healRes = await dispatch('POST', '/api/heal', { initAgents: true }, {
+      'x-doctor-token': controller.csrfToken,
+    });
+    assert.equal(healRes.status, 200);
+    const healJson = JSON.parse(healRes.text);
+    assert.ok(healJson.snapshot.summary.agentScore >= 85);
+    assert.ok(fs.existsSync(path.join(dir, '.codexignore')));
+    assert.ok(fs.existsSync(path.join(dir, 'AGENTS.md')));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

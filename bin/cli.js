@@ -11,6 +11,7 @@ import {
   computeOverallHealth,
   renderDualReport,
 } from '../src/ui/reporter.js';
+import { startGuiDashboard } from '../src/ui/web-dashboard.js';
 import { startMcpServer } from '../src/mcp/server.js';
 import { ansi, formatBytes } from '../src/utils/format.js';
 
@@ -25,6 +26,8 @@ function parseArgs(argv) {
     initAgents: false,
     interval: 2,
     frames: 0, // 0 = infinite until Ctrl+C (useful for --frames 1 in CI tests)
+    port: 4789,
+    openBrowser: true,
     sessionLog: null,
     model: null,
     note: '',
@@ -48,6 +51,8 @@ function parseArgs(argv) {
     else if ((a === '-d' || a === '--dir') && args[i + 1]) flags.dir = path.resolve(args[++i]);
     else if (a === '--interval' && args[i + 1]) flags.interval = Math.max(1, Number(args[++i]) || 2);
     else if (a === '--frames' && args[i + 1]) flags.frames = Math.max(0, Number(args[++i]) || 0);
+    else if (a === '--port' && args[i + 1]) flags.port = Math.max(0, Number(args[++i]) || 4789);
+    else if (a === '--no-open') flags.openBrowser = false;
     else if (a === '--session-log' && args[i + 1]) flags.sessionLog = path.resolve(args[++i]);
     else if (a === '--model' && args[i + 1]) flags.model = args[++i];
     else if (a === '--note' && args[i + 1]) flags.note = args[++i];
@@ -65,6 +70,7 @@ ${ansi.bold('USAGE:')}
 
 ${ansi.bold('COMMANDS:')}
   check      Run dual-dimension diagnostic (Agent Cognitive/Anti-Rot + Host Machine Health) [default]
+  ui         Launch local Visual GUI Application Dashboard in browser (100% offline 127.0.0.1 cockpit)
   live       Launch real-time dual-dimension terminal monitor (live CPU/RAM/Swap + Context Rot radar)
   fix        Auto-cure degradation: shield token hogs (.codexignore/.claudeignore), modularize >32KiB AGENTS.md, create handoff
   probe      Run anti-degradation Canary Sanity Probe (offline session loop check + optional live API reasoning check)
@@ -78,6 +84,8 @@ ${ansi.bold('OPTIONS:')}
   --init-agents            Initialize a clean starter AGENTS.md during \`fix\` if none exists
   --dry-run                Preview \`fix\` actions without writing files
   --interval <sec>         Refresh interval in seconds for \`live\` monitor (default: 2)
+  --port <port>            Local port for \`ui\` visual dashboard (default: 4789)
+  --no-open                Do not auto-open browser window when starting \`ui\`
   --model <name>           Override model name during \`probe\`
   --note <text>            Attach custom objective note to \`handoff\`
   --json                   Emit machine-readable JSON output
@@ -95,6 +103,24 @@ async function main() {
 
   if (command === 'mcp') {
     startMcpServer(flags.dir);
+    return;
+  }
+
+  if (command === 'ui' || command === 'gui' || command === 'app') {
+    const app = await startGuiDashboard({
+      dir: flags.dir,
+      port: flags.port,
+      openBrowser: flags.openBrowser,
+    });
+    console.log(`\n${ansi.bold(ansi.cyan('🩺 agent-ctx-doctor Visual GUI Cockpit'))} running locally at: ${ansi.bold(ansi.green(app.url))}`);
+    console.log(ansi.gray(`   Workspace : ${flags.dir}`));
+    console.log(ansi.gray('   Privacy   : Bound strictly to 127.0.0.1 (100% offline, zero cloud upload)'));
+    console.log(ansi.gray('   Press Ctrl+C to stop.\n'));
+    process.on('SIGINT', async () => {
+      await app.close();
+      console.log(ansi.gray('\nClosed visual GUI dashboard.'));
+      process.exit(0);
+    });
     return;
   }
 

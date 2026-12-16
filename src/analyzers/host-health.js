@@ -13,6 +13,7 @@ const AI_PROCESS_PATTERNS = [
   { label: 'Rust Analyzer', rx: /\brust-analyzer\b/i },
   { label: 'Headless Browser', rx: /\bplaywright|puppeteer|chromedriver|--headless\b/i },
   { label: 'Cursor / VSCode Helper', rx: /\bCursor Helper|Code Helper\b/i },
+  { label: 'Unity / C# LSP', rx: /\bOmniSharp|Roslyn|Unity\.Licensing|UnityShaderCompiler\b/i },
 ];
 
 /**
@@ -178,10 +179,11 @@ export function inspectDiskSpace(targetDir) {
 
 /**
  * Scan running processes for runaway AI agents, duplicate MCP servers, hung LSPs, or zombie headless browsers.
+ * Supports macOS, Linux, and Windows (`tasklist`).
  */
 export function inspectAgentRelatedProcesses() {
   if (os.platform() === 'win32') {
-    return { totalCount: 0, totalRssBytes: 0, mcpCount: 0, runaway: [], topProcesses: [] };
+    return inspectWindowsAgentProcesses();
   }
 
   let out = '';
@@ -239,7 +241,85 @@ export function inspectAgentRelatedProcesses() {
     totalRssBytes,
     mcpCount,
     runaway,
-    topProcesses: matched.slice(0, 5),
+    topProcesses: matched.slice(0, 8),
+  };
+}
+
+function inspectWindowsAgentProcesses() {
+  let out = '';
+  try {
+    out = execSync('tasklist /FO CSV /NH', {
+      encoding: 'utf8',
+      timeout: 2500,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return { totalCount: 0, totalRssBytes: 0, mcpCount: 0, runaway: [], topProcesses: [] };
+  }
+
+  const winPatterns = [
+    { label: 'Codex CLI', rx: /codex/i },
+    { label: 'Claude Code', rx: /claude/i },
+    { label: 'Node / MCP / LSP', rx: /tsserver|pyright|rust-analyzer|omnisharp/i },
+    { label: 'Headless Browser', rx: /chromedriver|playwright/i },
+  ];
+
+  const matched = [];
+  for (const line of out.trim().split(/\r?\n/)) {
+    const parts = line.split('","').map((s) => s.replace(/^"|"$/g, ''));
+    if (parts.length < 5) continue;
+    const [imageName, pidStr, , , memStr] = parts;
+    const pid = Number(pidStr);
+    if (!pid || pid === process.pid) continue;
+    const hit = winPatterns.find((p) => p.rx.test(imageName));
+    if (!hit) continue;
+    const kb = Number(memStr.replace(/[^0-9]/g, '')) || 0;
+    matched.push({
+      pid,
+      category: hit.label,
+      cpuPct: 0,
+      rssBytes: kb * 1024,
+      elapsed: '-',
+      command: imageName,
+    });
+  }
+  matched.sort((a, b) => b.rssBytes - a.rssBytes);
+  const totalRssBytes = matched.reduce((acc, p) => acc + p.rssBytes, 0);
+  const runaway = matched.filter((p) => p.rssBytes >= 2.5 * 1024 ** 3);
+  return {
+    totalCount: matched.length,
+    totalRssBytes,
+    mcpCount: 0,
+    runaway,
+    topProcesses: matched.slice(0, 8),
+  };
+}
+
+/**
+ * Safely terminate an orphaned/runaway AI, MCP, LSP, or headless browser subprocess by PID.
+ * Verifies against live process list first so arbitrary system/user PIDs can never be killed.
+ */
+export function terminateAgentProcess(pid) {
+  const numericPid = Number(pid);
+  if (!Number.isInteger(numericPid) || numericPid <= 1 || numericPid === process.pid) {
+    throw new Error('Refusing to terminate invalid or protected PID.');
+  }
+
+  const current = inspectAgentRelatedProcesses();
+  const target =
+    current.topProcesses.find((p) => p.pid === numericPid) ||
+    current.runaway.find((p) => p.pid === numericPid);
+
+  if (!target) {
+    throw new Error(`PID ${numericPid} is not an active AI/MCP/LSP process managed by agent-ctx-doctor.`);
+  }
+
+  process.kill(numericPid, 'SIGTERM');
+  return {
+    terminated: true,
+    pid: numericPid,
+    category: target.category,
+    freedRssBytes: target.rssBytes,
   };
 }
 

@@ -43,8 +43,13 @@ In real engineering workflows, perceived agent degradation comes from **two coup
 - Safely modularizes oversized `AGENTS.md` files into `docs/agent-rules/*` with an on-demand routing index (saving `AGENTS.backup.md` automatically).
 - Generates a compact `~1,200-token` **`CONTEXT_HANDOFF.md`** anchor capturing active Git branch, recent commits, dirty files, verified commands, and directory map—letting you open a fresh, full-IQ session with zero amnesia.
 
-### 4. Live Dual-Dimension Dashboard (`live`) & Built-In MCP Server (`mcp`)
+### 4. Visual GUI Cockpit (`ui`), Live Dashboard (`live`) & Built-In MCP Server (`mcp`)
+- **New in `v0.2.0` — Local Visual GUI Application (`npx agent-ctx-doctor ui`)**: Launch a 100% offline (`127.0.0.1`), bilingual (English / 简体中文) visual dashboard with radial health gauges, workspace folder switcher, Unity/Godot/Unreal game-engine context shield presets, 20-turn token burn estimator, one-click Auto-Heal, and a safe orphaned MCP/LSP process cleaner—plus double-click desktop launchers in `launchers/` for macOS (`.command`) and Windows (`.bat`).
 - Watch both dimensions update live in your terminal (`npx agent-ctx-doctor live`), or attach `agent-ctx-doctor mcp` so your coding agent can self-diagnose and self-heal over standard JSON-RPC 2.0 `stdio`.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/shuaigeshangba/agent-ctx-doctor/main/docs/gui-preview.svg" alt="agent-ctx-doctor v0.2.0 Visual GUI Cockpit" width="880" />
+</p>
 
 ## Quick Start
 
@@ -52,7 +57,10 @@ In real engineering workflows, perceived agent degradation comes from **two coup
 # 1. Run full dual-dimension health diagnostic on current workspace
 npx agent-ctx-doctor
 
-# 2. Launch real-time live terminal monitor (refreshes every 2s)
+# 2. Launch the local Visual GUI Application Cockpit in your browser (100% offline 127.0.0.1)
+npx agent-ctx-doctor ui
+
+# 3. Launch real-time live terminal monitor (refreshes every 2s)
 npx agent-ctx-doctor live
 
 # 3. Auto-cure context bloat, modularize truncated AGENTS.md, and build clean session handoff
@@ -102,6 +110,7 @@ You can also browse `agent-ctx-doctor`'s tool schemas, check its server quality 
 | Command | Description |
 | :--- | :--- |
 | `agent-ctx-doctor check` | One-shot dual-dimension diagnostic report (default). Supports `--json` and `--net`. |
+| `agent-ctx-doctor ui` | Launch 100% local offline Visual GUI Cockpit in browser (`--port 4789`, `--no-open`). |
 | `agent-ctx-doctor live` | Real-time updating terminal dashboard (`--interval 2`, `--net`). |
 | `agent-ctx-doctor fix` | Auto-shield `.codexignore`/`.claudeignore`, modularize `>20 KiB` `AGENTS.md`, and emit `CONTEXT_HANDOFF.md` (`--dry-run`, `--init-agents`). |
 | `agent-ctx-doctor probe` | Diagnose session thrashing (`--session-log <path>`) and run live multi-constraint Canary Sanity Probe. |

@@ -24,12 +24,19 @@
    - 后台残留十几个孤儿 MCP Server / 语言服务器（`tsserver`、`pyright`、`rust-analyzer`）/ 无头浏览器抢占内存；
    - 到 AI API 网关的网络延迟过高或抖动断流。
 
-**`agent-ctx-doctor`** 零外部运行时依赖，支持**实时双维监控**、**金丝雀探针真假降智鉴别**与**一键自愈满血恢复**。
+**`agent-ctx-doctor`** 零外部运行时依赖，支持**本地可视化桌面控制台（`ui`）**、**终端实时双维监控**、**Unity / Godot / Unreal 游戏大工程专项防爆**、**金丝雀探针真假降智鉴别**与**一键自愈满血恢复**。
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/shuaigeshangba/agent-ctx-doctor/main/docs/gui-preview.svg" alt="agent-ctx-doctor v0.2.0 可视化程序版界面" width="880" />
+</p>
 
 ## 快速上手
 
 ```bash
-# 1. 一键双维度体检（Agent 防降智健康度 + 电脑实时健康度）
+# 1. 启动可视化程序版图形界面（100% 纯本地 127.0.0.1 离线运行，支持中英切换与一键自愈；也可直接双击 launchers/ 下的 Mac/Win 启动器）
+npx agent-ctx-doctor ui
+
+# 2. 终端一键双维度体检（Agent 防降智健康度 + 电脑实时健康度）
 npx agent-ctx-doctor
 
 # 2. 开启实时双维度动态监控大屏（每 2 秒刷新，附带 API 网关延迟探测）

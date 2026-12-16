@@ -42,11 +42,21 @@ const KNOWN_HEAVY_ARTIFACT_DIRS = new Set([
   '__pycache__',
   '.venv',
   'venv',
-  'Library',       // Unity massive cache
-  'Temp',          // Unity temp
-  'Obj',           // Unity/C# build
-  'Logs',          // Game/App logs
-  'DerivedData',   // Xcode
+  'Library',            // Unity massive cache
+  'Temp',               // Unity temp
+  'Obj',                // Unity/C# build
+  'Logs',               // Game/App logs
+  'UserSettings',       // Unity user settings cache
+  'MemoryCaptures',     // Unity profiler captures
+  'Recordings',         // Unity recorder output
+  'Builds',             // Game build output
+  '.godot',             // Godot 4 imported cache
+  '.import',            // Godot 3 imported cache
+  'Intermediate',       // Unreal Engine build cache
+  'Saved',              // Unreal Engine autosaves/logs
+  'DerivedDataCache',   // Unreal Engine DDC
+  'Binaries',           // Unreal Engine binaries
+  'DerivedData',        // Xcode
   'Pods',
 ]);
 
@@ -78,14 +88,73 @@ const NOISE_EXTENSIONS = new Set([
   '.fbx',
   '.glb',
   '.blend',
+  '.unitypackage',
+  '.pck',
+  '.uasset',
+  '.umap',
+  '.tga',
+  '.exr',
+  '.wav',
+  '.ogg',
+  '.mp3',
 ]);
 
 const CODE_EXTENSIONS = new Set([
   '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx',
   '.py', '.rs', '.go', '.java', '.kt', '.cs', '.cpp', '.c', '.h', '.hpp',
   '.swift', '.rb', '.php', '.vue', '.svelte', '.sh', '.sql', '.graphql',
+  '.gd', '.shader', '.hlsl', '.glsl',
   '.toml', '.yaml', '.yml', '.md',
 ]);
+
+/**
+ * Detect workspace technology & game engine stack (Unity, Godot, Unreal, Node, Python, Rust, etc.).
+ */
+export function detectProjectStack(rootDir) {
+  const tags = [];
+  let isGameEngine = false;
+  let primaryEngine = null;
+
+  const hasUnity =
+    fs.existsSync(path.join(rootDir, 'ProjectSettings', 'ProjectVersion.txt')) ||
+    (fs.existsSync(path.join(rootDir, 'Assets')) && fs.existsSync(path.join(rootDir, 'Packages', 'manifest.json')));
+  if (hasUnity) {
+    tags.push('Unity Engine');
+    isGameEngine = true;
+    primaryEngine = 'Unity';
+  }
+
+  if (fs.existsSync(path.join(rootDir, 'project.godot'))) {
+    tags.push('Godot Engine');
+    isGameEngine = true;
+    primaryEngine = primaryEngine || 'Godot';
+  }
+
+  try {
+    const rootEntries = fs.readdirSync(rootDir);
+    if (rootEntries.some((f) => f.toLowerCase().endsWith('.uproject'))) {
+      tags.push('Unreal Engine');
+      isGameEngine = true;
+      primaryEngine = primaryEngine || 'Unreal';
+    }
+  } catch {
+    // ignore
+  }
+
+  if (fs.existsSync(path.join(rootDir, 'package.json'))) tags.push('Node.js / JS');
+  if (fs.existsSync(path.join(rootDir, 'tsconfig.json'))) tags.push('TypeScript');
+  if (fs.existsSync(path.join(rootDir, 'Cargo.toml'))) tags.push('Rust');
+  if (fs.existsSync(path.join(rootDir, 'pyproject.toml')) || fs.existsSync(path.join(rootDir, 'requirements.txt'))) {
+    tags.push('Python');
+  }
+  if (fs.existsSync(path.join(rootDir, 'go.mod'))) tags.push('Go');
+
+  return {
+    tags: tags.length > 0 ? tags : ['Generic Workspace'],
+    isGameEngine,
+    primaryEngine,
+  };
+}
 
 const CONTRADICTION_RULES = [
   {
@@ -283,6 +352,7 @@ export function inspectInstructionFiles(rootDir) {
  * Scan workspace for context bloat, unignored heavy directories, and Signal-to-Noise Ratio (SNR).
  */
 export function scanWorkspaceContextBloat(rootDir, { maxFiles = 6000 } = {}) {
+  const projectStack = detectProjectStack(rootDir);
   const gitignore = loadIgnoreMatchers(rootDir, '.gitignore');
   const codexignore = loadIgnoreMatchers(rootDir, '.codexignore');
   const claudeignore = loadIgnoreMatchers(rootDir, '.claudeignore');
@@ -293,6 +363,8 @@ export function scanWorkspaceContextBloat(rootDir, { maxFiles = 6000 } = {}) {
   let signalBytes = 0;
   let noiseBytes = 0;
   let scannedFiles = 0;
+  let unshieldedMetaCount = 0;
+  let unshieldedMetaBytes = 0;
   const exposedHeavyDirs = [];
   const topTokenHogs = [];
 
@@ -337,12 +409,22 @@ export function scanWorkspaceContextBloat(rootDir, { maxFiles = 6000 } = {}) {
         }
         const bytes = stat.size;
         const ext = getCompoundExt(entry.name);
+        if (ext === '.meta') {
+          unshieldedMetaCount++;
+          unshieldedMetaBytes += bytes;
+          noiseBytes += bytes;
+          continue;
+        }
+        const isEngineSerializedScene =
+          (ext === '.unity' || ext === '.prefab' || ext === '.asset' || ext === '.tscn' || ext === '.tres') &&
+          bytes > 96 * 1024;
         const isLockOrGenerated =
           entry.name === 'package-lock.json' ||
           entry.name === 'pnpm-lock.yaml' ||
           entry.name === 'yarn.lock' ||
           entry.name === 'Cargo.lock' ||
           entry.name === 'poetry.lock' ||
+          isEngineSerializedScene ||
           NOISE_EXTENSIONS.has(ext);
 
         if (isLockOrGenerated || bytes > 256 * 1024) {
@@ -408,13 +490,37 @@ export function scanWorkspaceContextBloat(rootDir, { maxFiles = 6000 } = {}) {
     });
   }
 
+  if (projectStack.isGameEngine && (unshieldedMetaCount >= 10 || (!codexignore.exists && !claudeignore.exists))) {
+    findings.push({
+      id: 'CTX_GAME_ENGINE_HAZARD',
+      severity: unshieldedMetaCount >= 50 ? 'critical' : 'warn',
+      title: `${projectStack.primaryEngine} game project lacks AI context shields (${unshieldedMetaCount} .meta / serialized asset files exposed)`,
+      detail: `Game projects store thousands of GUID .meta files and large serialized scenes/prefabs in Git. Shielding them via .codexignore / .claudeignore prevents instant 100k+ token blowups.`,
+      fixable: true,
+    });
+  }
+
+  const signalTokens = estimateTokensFromBytes(signalBytes);
+  const noiseTokens = estimateTokensFromBytes(noiseBytes);
+  // Estimate wasted tokens over a 20-turn coding session when ~18% of unshielded noise gets pulled into search/grep/read context per turn
+  const wastedTokensPer20Turns = Math.round(noiseTokens * 0.18 * 20);
+  // Standard flagship coding agent input rate benchmark (~$2.50 / 1M input tokens)
+  const estWastedUsdPer20Turns = Number(((wastedTokensPer20Turns / 1_000_000) * 2.5).toFixed(2));
+
   return {
+    projectStack,
     scannedFiles,
     signalBytes,
     noiseBytes,
-    signalTokens: estimateTokensFromBytes(signalBytes),
-    noiseTokens: estimateTokensFromBytes(noiseBytes),
+    signalTokens,
+    noiseTokens,
     snrPct,
+    unshieldedMetaCount,
+    unshieldedMetaBytes,
+    tokenBurnEstimate: {
+      wastedTokensPer20Turns,
+      estWastedUsdPer20Turns,
+    },
     hasCodexIgnore: codexignore.exists,
     hasClaudeIgnore: claudeignore.exists,
     exposedHeavyDirs: exposedHeavyDirs.slice(0, 6),

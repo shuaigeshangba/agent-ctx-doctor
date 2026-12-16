@@ -45,9 +45,19 @@ export function renderDualReport(rootDir, agent, host, { isLive = false, interva
   lines.push(
     `${ansi.magenta('│')}  Degradation ("Dumb-Down") Risk : ${formatRiskBadge(agent.degradation.signals.degradationRiskLevel)}`
   );
+  if (agent.bloat.projectStack?.tags?.length) {
+    lines.push(
+      `${ansi.magenta('│')}  Detected Workspace Stack       : ${ansi.cyan(agent.bloat.projectStack.tags.join(' • '))}`
+    );
+  }
   lines.push(
     `${ansi.magenta('│')}  Context Signal-to-Noise (SNR)  : ${renderBar(agent.bloat.snrPct, 18)} ${ansi.bold(`${agent.bloat.snrPct}%`)} ${ansi.gray(`(Signal ~${agent.bloat.signalTokens.toLocaleString()} tok / Noise ~${agent.bloat.noiseTokens.toLocaleString()} tok)`)}`
   );
+  if (agent.bloat.tokenBurnEstimate?.wastedTokensPer20Turns > 5000) {
+    lines.push(
+      `${ansi.magenta('│')}  Est. 20-Turn Noise Burn        : ${ansi.yellow(`~${agent.bloat.tokenBurnEstimate.wastedTokensPer20Turns.toLocaleString()} wasted tok (~$${agent.bloat.tokenBurnEstimate.estWastedUsdPer20Turns.toFixed(2)}/session)`)}`
+    );
+  }
   lines.push(
     `${ansi.magenta('│')}  Context Shields                : .codexignore ${agent.bloat.hasCodexIgnore ? ansi.green('✔') : ansi.yellow('✘')}  |  .claudeignore ${agent.bloat.hasClaudeIgnore ? ansi.green('✔') : ansi.yellow('✘')}`
   );

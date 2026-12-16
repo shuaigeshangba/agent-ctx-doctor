@@ -4,6 +4,7 @@ import { execSync } from 'node:child_process';
 import {
   CODEX_AGENTS_HARD_LIMIT_BYTES,
   INSTRUCTION_WARN_BYTES,
+  detectProjectStack,
   scanWorkspaceContextBloat,
 } from '../analyzers/agent-health.js';
 import { formatBytes, estimateTokensFromText } from '../utils/format.js';
@@ -41,12 +42,61 @@ const DEFAULT_IGNORE_RULES = [
   '*.wasm',
 ];
 
+const GAME_ENGINE_IGNORE_RULES = {
+  Unity: [
+    '# Unity Engine AI Context Shields (prevents GUID .meta & binary asset token blowups)',
+    'Library/',
+    'Temp/',
+    'Obj/',
+    'Logs/',
+    'UserSettings/',
+    'MemoryCaptures/',
+    'Recordings/',
+    'Builds/',
+    '*.meta',
+    '*.unitypackage',
+    '*.fbx',
+    '*.glb',
+    '*.psd',
+    '*.tga',
+    '*.exr',
+    '*.wav',
+    '*.ogg',
+  ],
+  Godot: [
+    '# Godot Engine AI Context Shields',
+    '.godot/',
+    '.import/',
+    '*.pck',
+    '*.import',
+    '*.glb',
+    '*.ogg',
+    '*.wav',
+  ],
+  Unreal: [
+    '# Unreal Engine AI Context Shields',
+    'Intermediate/',
+    'Saved/',
+    'Binaries/',
+    'DerivedDataCache/',
+    '*.uasset',
+    '*.umap',
+  ],
+};
+
 /**
  * 1. Auto-create or enrich .codexignore and .claudeignore based on detected bloat.
  */
 export function healContextShields(rootDir, { dryRun = false } = {}) {
+  const stack = detectProjectStack(rootDir);
   const bloat = scanWorkspaceContextBloat(rootDir);
   const dynamicRules = new Set(DEFAULT_IGNORE_RULES);
+
+  if (stack.isGameEngine && stack.primaryEngine && GAME_ENGINE_IGNORE_RULES[stack.primaryEngine]) {
+    for (const rule of GAME_ENGINE_IGNORE_RULES[stack.primaryEngine]) {
+      dynamicRules.add(rule);
+    }
+  }
 
   for (const d of bloat.exposedHeavyDirs) {
     dynamicRules.add(`${d.dir.split(path.sep).join('/')}/`);

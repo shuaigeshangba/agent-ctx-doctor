@@ -1,6 +1,7 @@
 export {
   CODEX_AGENTS_HARD_LIMIT_BYTES,
   INSTRUCTION_WARN_BYTES,
+  detectProjectStack,
   inspectInstructionFiles,
   scanWorkspaceContextBloat,
   detectDegradationSignals,
@@ -12,6 +13,7 @@ export {
   inspectMemoryAndSwap,
   inspectDiskSpace,
   inspectAgentRelatedProcesses,
+  terminateAgentProcess,
   probeEndpointLatencies,
   analyzeHostHealth,
 } from './analyzers/host-health.js';
@@ -32,6 +34,11 @@ export {
   computeOverallHealth,
   renderDualReport,
 } from './ui/reporter.js';
+
+export {
+  createDashboardController,
+  startGuiDashboard,
+} from './ui/web-dashboard.js';
 
 export {
   startMcpServer,
