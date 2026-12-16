@@ -1106,6 +1106,36 @@ function renderDashboardHtml(csrfToken) {
     return String(str ?? '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
   }
 
+  function localizeFinding(f) {
+    if (lang !== 'zh') return { title: f.title, detail: f.detail };
+    const paren = (f.title.match(/\\(([^)]+)\\)/) || [])[1] || '';
+    const pText = paren ? ' (' + paren + ')' : '';
+    const map = {
+      INST_TRUNCATED: ['AGENTS.md 超过 32KB 红线已被静默截断', '超出部分会被 Codex 直接丢弃导致“失忆”，点击上方【一键自愈】可先自动备份再安全拆分。'],
+      INST_BLOATED: ['指令文件偏大' + pText, '每轮对话都会固定预加载该文件；未超过 30KB 时一键自愈会保持原文件完整不动。'],
+      CTX_EXPOSED_ARTIFACTS: ['未屏蔽的编译/缓存目录暴露给 AI', 'AI 全库搜索误扫进编译缓存会污染判断并狂烧额度，一键自愈可安全屏蔽。'],
+      CTX_TOKEN_HOGS: ['检测到超大高噪音文件：' + (f.title.split(': ')[1] || ''), '一键自愈会自动屏蔽纯二进制大图/音频与锁文件，同时完整保留 Unity 场景与 .meta 的 GUID 引用检索能力。'],
+      CTX_NO_AGENT_IGNORE: ['缺少 .codexignore / .claudeignore 防爆盾', '点击【一键自愈工程】即可在不影响 Git 和工程运行的前提下屏蔽噪音。'],
+      CTX_GAME_ENGINE_HAZARD: ['游戏工程尚未配置二进制美术与缓存屏蔽盾', '屏蔽贴图/音频与引擎缓存可防止额度瞬间烧爆，且不影响 C# 脚本与场景 GUID 引用查找。'],
+      DEG_LOW_REASONING_EFFORT: ['配置中推理强度被降为 low/minimal', '建议在配置中改回 medium 或 high 以恢复多文件推理准确度。'],
+      DEG_CONTEXT_ROT: ['当前会话累积超过 10 万 Token 处于注意力衰减区', '点击【复制满血交接指令】开新窗口继续，可零失忆恢复满血智商。'],
+      DEG_THRASHING_LOOP: ['检测到 AI 连续重复报错与道歉死循环', '历史错误正在污染后续推理，建议生成满血交接单开启新会话。'],
+      HOST_CPU_SATURATED: ['电脑 CPU 瞬时排队满载' + pText, '后台编译、烘培或多软件并行正在争抢算力，可能导致命令执行变慢。'],
+      HOST_CPU_WARM: ['电脑 CPU 负载偏高' + pText, '后台有任务正在持续占用处理器资源。'],
+      HOST_MEM_CRITICAL: ['内存严重吃紧，虚拟内存抖动' + pText, '大量使用硬盘充当内存会拖慢编辑器与 AI，抽空重启电脑可瞬间清零 Swap。'],
+      HOST_MEM_WARN: ['内存占用较高' + pText, '可关闭闲置大型软件或网页释放物理内存。'],
+      HOST_DISK_CRITICAL: ['硬盘剩余空间极度吃紧' + pText, '剩余空间不足容易引发缓存写爆与掉速，建议清理腾出 50GB+ 空间。'],
+      HOST_DISK_WARN: ['硬盘剩余空间偏紧' + pText, '建议适当清理旧安装包或编译缓存。'],
+      HOST_THERMAL_THROTTLE: ['芯片温度过高触发降频预警' + pText, '高温会导致系统主动降低主频，拖慢构建与渲染速度。'],
+      HOST_THERMAL_WARM: ['芯片温度偏高' + pText, '当前持续高负载发热中。'],
+      HOST_GPU_SATURATED: ['显卡 GPU 高负载运行中' + pText, '3D 场景渲染或本地图形任务正在占用显卡带宽。'],
+      HOST_SSD_SMART_ERROR: ['固态硬盘 SMART 硬件错误告警！', '检测到存储底层硬件错误，请立即备份重要工程！'],
+      HOST_SSD_WEAR_AMPLIFICATION: ['固态硬盘寿命加速磨损预警' + pText, '高虚拟内存 Swap 叠加硬盘接近塞满会触发严重“写放大”，腾出硬盘空间并重启清零 Swap 可大幅延长硬盘寿命。'],
+    };
+    const hit = map[f.id];
+    return hit ? { title: hit[0], detail: hit[1] } : { title: f.title, detail: f.detail };
+  }
+
   function setTileState(id, level, mainText, subText) {
     const tile = document.getElementById('tile-' + id);
     const dot = document.getElementById('dot-' + id);
@@ -1233,9 +1263,10 @@ function renderDashboardHtml(csrfToken) {
       stripText.textContent = t.calmText;
     } else {
       strip.className = 'status-strip urgent';
-      const lead = urgent[0].title.length > 34 ? urgent[0].title.slice(0, 34) + '...' : urgent[0].title;
+      const firstLoc = localizeFinding(urgent[0]).title;
+      const lead = firstLoc.length > 26 ? firstLoc.slice(0, 26) + '...' : firstLoc;
       stripText.textContent = lang === 'zh'
-        ? ('🚨 发现 ' + urgent.length + ' 项异常（' + lead + '）· 点此处理')
+        ? ('🚨 ' + urgent.length + ' 项待关注（' + lead + '）· 点此查看')
         : ('🚨 ' + urgent.length + ' Urgent Issue(s): ' + lead);
     }
 
@@ -1251,11 +1282,13 @@ function renderDashboardHtml(csrfToken) {
     if (urgent.length === 0) {
       alertEl.innerHTML = '';
     } else {
-      alertEl.innerHTML = urgent.map((f) =>
-        '<div class="alert-box ' + esc(f.severity) + '">' +
-        '<strong>[' + esc(f.severity.toUpperCase()) + '] ' + esc(f.title) + '</strong>' +
-        '<div>' + esc(f.detail) + '</div></div>'
-      ).join('');
+      alertEl.innerHTML = urgent.map((f) => {
+        const loc = localizeFinding(f);
+        const sevLabel = lang === 'zh' ? (f.severity === 'critical' ? '严重' : '提醒') : f.severity.toUpperCase();
+        return '<div class="alert-box ' + esc(f.severity) + '">' +
+          '<strong>[' + sevLabel + '] ' + esc(loc.title) + '</strong>' +
+          '<div>' + esc(loc.detail) + '</div></div>';
+      }).join('');
     }
 
     document.getElementById('hw-up').textContent = 'up ' + host.uptimeHours + 'h';

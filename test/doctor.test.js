@@ -188,7 +188,8 @@ test('Game Engine Stack: detects Unity project .meta noise hazard, estimates 20-
 
     runFullAutoHeal(dir, { initAgents: true, withHandoff: false });
     const codexIgnore = fs.readFileSync(path.join(dir, '.codexignore'), 'utf8');
-    assert.ok(codexIgnore.includes('*.meta'), 'Unity auto-heal should shield *.meta GUID files');
+    assert.ok(codexIgnore.includes('*.png'), 'Unity auto-heal should shield binary *.png textures');
+    assert.ok(!codexIgnore.includes('*.meta'), 'Unity auto-heal must preserve *.meta for script GUID reference search');
     assert.ok(codexIgnore.includes('UserSettings/'), 'Unity auto-heal should shield UserSettings/');
 
     const after = analyzeAgentHealth(dir);

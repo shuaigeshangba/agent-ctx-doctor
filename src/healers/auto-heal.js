@@ -44,7 +44,7 @@ const DEFAULT_IGNORE_RULES = [
 
 const GAME_ENGINE_IGNORE_RULES = {
   Unity: [
-    '# Unity Engine AI Context Shields (prevents GUID .meta & binary asset token blowups)',
+    '# Unity Engine AI Context Shields (shields binary art/caches while preserving .cs.meta & .unity GUID search)',
     'Library/',
     'Temp/',
     'Obj/',
@@ -53,15 +53,21 @@ const GAME_ENGINE_IGNORE_RULES = {
     'MemoryCaptures/',
     'Recordings/',
     'Builds/',
-    '*.meta',
     '*.unitypackage',
     '*.fbx',
     '*.glb',
     '*.psd',
+    '*.png',
+    '*.jpg',
+    '*.jpeg',
+    '*.webp',
     '*.tga',
     '*.exr',
     '*.wav',
     '*.ogg',
+    '*.mp3',
+    '*.mp4',
+    '*.mov',
   ],
   Godot: [
     '# Godot Engine AI Context Shields',
@@ -102,7 +108,11 @@ export function healContextShields(rootDir, { dryRun = false } = {}) {
     dynamicRules.add(`${d.dir.split(path.sep).join('/')}/`);
   }
   for (const f of bloat.topTokenHogs) {
-    if (f.bytes > 128 * 1024) {
+    // Never hard-ignore .unity / .prefab / .tscn text scenes so AI can still grep script GUID references line-by-line!
+    const lower = f.path.toLowerCase();
+    const isSearchableEngineScene =
+      lower.endsWith('.unity') || lower.endsWith('.prefab') || lower.endsWith('.tscn') || lower.endsWith('.meta');
+    if (f.bytes > 128 * 1024 && !isSearchableEngineScene) {
       dynamicRules.add(f.path.split(path.sep).join('/'));
     }
   }
@@ -170,7 +180,10 @@ export function compactOversizedInstructions(rootDir, { dryRun = false, initIfMi
   const content = fs.readFileSync(agentsPath, 'utf8');
   const beforeBytes = Buffer.byteLength(content, 'utf8');
 
-  if (beforeBytes <= INSTRUCTION_WARN_BYTES) {
+  // Only split user-authored AGENTS.md when approaching the 32 KiB silent truncation danger zone (>30 KiB),
+  // preserving 20-29 KiB single-file handbooks intact so agent rule context is never fragmented prematurely.
+  const MODULARIZE_THRESHOLD_BYTES = 30 * 1024;
+  if (beforeBytes <= MODULARIZE_THRESHOLD_BYTES) {
     return {
       action: 'already_compact',
       file: 'AGENTS.md',

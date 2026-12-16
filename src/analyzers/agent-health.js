@@ -490,12 +490,12 @@ export function scanWorkspaceContextBloat(rootDir, { maxFiles = 6000 } = {}) {
     });
   }
 
-  if (projectStack.isGameEngine && (unshieldedMetaCount >= 10 || (!codexignore.exists && !claudeignore.exists))) {
+  if (projectStack.isGameEngine && !codexignore.exists && !claudeignore.exists) {
     findings.push({
       id: 'CTX_GAME_ENGINE_HAZARD',
-      severity: unshieldedMetaCount >= 50 ? 'critical' : 'warn',
-      title: `${projectStack.primaryEngine} game project lacks AI context shields (${unshieldedMetaCount} .meta / serialized asset files exposed)`,
-      detail: `Game projects store thousands of GUID .meta files and large serialized scenes/prefabs in Git. Shielding them via .codexignore / .claudeignore prevents instant 100k+ token blowups.`,
+      severity: 'warn',
+      title: `${projectStack.primaryEngine} game project lacks binary/cache AI context shields (.codexignore / .claudeignore)`,
+      detail: `Shielding binary textures/audio/meshes and engine caches protects token quota while keeping .cs, .meta GUIDs, and scene references searchable.`,
       fixable: true,
     });
   }
