@@ -33,6 +33,9 @@ export {
 export {
   inspectGpuAndThermals,
   inspectSsdHealth,
+  parseNvidiaSmiLine,
+  parseWindowsGpuPsJson,
+  parseWindowsSsdPsJson,
 } from './analyzers/hardware-health.js';
 
 export {

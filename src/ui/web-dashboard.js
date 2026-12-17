@@ -16,6 +16,14 @@ import { computeOverallHealth } from './reporter.js';
 export function createDashboardController({ dir = process.cwd() } = {}) {
   let activeDir = path.resolve(dir);
   const csrfToken = crypto.randomBytes(24).toString('hex');
+  const nativeBridgeState = {
+    pinned: true,
+    width: 396,
+    height: 316,
+    score: 100,
+    urgentCount: 0,
+    updatedAt: Date.now(),
+  };
 
   async function buildSnapshot(checkNetwork = false) {
     const agent = analyzeAgentHealth(activeDir);
@@ -60,6 +68,11 @@ export function createDashboardController({ dir = process.cwd() } = {}) {
         const checkNet = urlObj.searchParams.get('net') === '1';
         const data = await buildSnapshot(checkNet);
         sendJson(res, 200, data);
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/native-bridge') {
+        sendJson(res, 200, nativeBridgeState);
         return;
       }
 
@@ -137,6 +150,23 @@ export function createDashboardController({ dir = process.cwd() } = {}) {
           const result = terminateAgentProcess(body.pid);
           const snapshot = await buildSnapshot(false);
           sendJson(res, 200, { result, snapshot });
+          return;
+        }
+
+        if (pathname === '/api/native-bridge') {
+          if (body.type === 'setAlwaysOnTop' && typeof body.pinned === 'boolean') {
+            nativeBridgeState.pinned = body.pinned;
+          } else if (body.type === 'resize') {
+            const w = Number(body.width);
+            const h = Number(body.height);
+            if (Number.isFinite(w) && w >= 320 && w <= 1200) nativeBridgeState.width = Math.round(w);
+            if (Number.isFinite(h) && h >= 240 && h <= 1000) nativeBridgeState.height = Math.round(h);
+          } else if (body.type === 'updateBadge') {
+            if (typeof body.score === 'number') nativeBridgeState.score = Math.round(body.score);
+            if (typeof body.urgentCount === 'number') nativeBridgeState.urgentCount = Math.round(body.urgentCount);
+          }
+          nativeBridgeState.updatedAt = Date.now();
+          sendJson(res, 200, nativeBridgeState);
           return;
         }
       }
@@ -327,11 +357,15 @@ function openNativeFolderDialog(startDir) {
 
     if (plat === 'win32') {
       const ps = [
+        '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;',
         'Add-Type -AssemblyName System.Windows.Forms;',
+        '$top = New-Object System.Windows.Forms.Form;',
+        '$top.TopMost = $true;',
         '$f = New-Object System.Windows.Forms.FolderBrowserDialog;',
         '$f.Description = "Select project folder to diagnose";',
         `$f.SelectedPath = ${JSON.stringify(safeDefault)};`,
-        'if ($f.ShowDialog() -eq "OK") { [Console]::Out.WriteLine($f.SelectedPath) }',
+        'if ($f.ShowDialog($top) -eq "OK") { [Console]::Out.WriteLine($f.SelectedPath) };',
+        '$top.Dispose()',
       ].join(' ');
       execFile('powershell', ['-NoProfile', '-Sta', '-Command', ps], { timeout: 120_000 }, (err, stdout) => {
         if (err || !stdout || !stdout.trim()) {
@@ -360,8 +394,34 @@ function openLocalUrl(url) {
       const child = spawn('open', [url], { detached: true, stdio: 'ignore' });
       child.unref();
     } else if (plat === 'win32') {
-      const child = spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' });
-      child.unref();
+      const pf86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+      const pf = process.env.ProgramFiles || 'C:\\Program Files';
+      const localApp = process.env.LOCALAPPDATA || '';
+      const chromiumCandidates = [
+        path.join(pf86, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+        path.join(pf, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+        localApp ? path.join(localApp, 'Microsoft', 'Edge', 'Application', 'msedge.exe') : '',
+        path.join(pf, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        path.join(pf86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        localApp ? path.join(localApp, 'Google', 'Chrome', 'Application', 'chrome.exe') : '',
+      ].filter(Boolean);
+      const foundAppBrowser = chromiumCandidates.find((p) => {
+        try {
+          return fs.existsSync(p);
+        } catch {
+          return false;
+        }
+      });
+      if (foundAppBrowser) {
+        const child = spawn(foundAppBrowser, [`--app=${url}`, '--window-size=418,560'], {
+          detached: true,
+          stdio: 'ignore',
+        });
+        child.unref();
+      } else {
+        const child = spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' });
+        child.unref();
+      }
     } else {
       const child = spawn('xdg-open', [url], { detached: true, stdio: 'ignore' });
       child.unref();
@@ -936,7 +996,9 @@ function renderDashboardHtml(csrfToken) {
 
 <script>
   const CSRF_TOKEN = ${JSON.stringify(csrfToken)};
-  const IS_NATIVE = new URLSearchParams(window.location.search).get('native') === '1';
+  const _QP = new URLSearchParams(window.location.search);
+  const IS_NATIVE = _QP.get('native') === '1';
+  const IS_WIN_NATIVE = _QP.get('win') === '1';
   let lang = (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
   let expanded = false;
   let pinned = true;
@@ -957,6 +1019,10 @@ function renderDashboardHtml(csrfToken) {
     try {
       if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nativeApp) {
         window.webkit.messageHandlers.nativeApp.postMessage(msg);
+        return true;
+      }
+      if (IS_WIN_NATIVE && msg && (msg.type === 'setAlwaysOnTop' || msg.type === 'resize' || msg.type === 'updateBadge')) {
+        apiPost('/api/native-bridge', msg).catch(() => {});
         return true;
       }
     } catch {}

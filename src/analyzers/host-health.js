@@ -135,6 +135,28 @@ export function inspectMemoryAndSwap() {
     } catch {
       // Fallback to os.freemem()
     }
+  } else if (platform === 'win32') {
+    try {
+      const psSwap = [
+        '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;',
+        '$pf = Get-CimInstance Win32_PageFileUsage -ErrorAction SilentlyContinue | Measure-Object -Property AllocatedBaseSize,CurrentUsage -Sum;',
+        '$alloc = 0; $used = 0;',
+        'if ($pf) { foreach ($item in $pf) { if ($item.Property -eq "AllocatedBaseSize" -and $item.Sum) { $alloc = [int64]$item.Sum } elseif ($item.Property -eq "CurrentUsage" -and $item.Sum) { $used = [int64]$item.Sum } } };',
+        '@{ swapTotalMiB = $alloc; swapUsedMiB = $used } | ConvertTo-Json -Compress',
+      ].join(' ');
+      const rawSwap = execSync(`powershell -NoProfile -Command "${psSwap.replace(/"/g, '\\"')}"`, {
+        encoding: 'utf8',
+        timeout: 2200,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+      if (rawSwap) {
+        const parsedSwap = JSON.parse(rawSwap);
+        swapTotalBytes = Math.max(0, (Number(parsedSwap.swapTotalMiB) || 0) * 1024 * 1024);
+        swapUsedBytes = Math.max(0, (Number(parsedSwap.swapUsedMiB) || 0) * 1024 * 1024);
+      }
+    } catch {
+      // ignore if restricted
+    }
   }
 
   const usedBytes = Math.max(0, totalBytes - availableBytes);
@@ -261,7 +283,9 @@ function inspectWindowsAgentProcesses() {
   const winPatterns = [
     { label: 'Codex CLI', rx: /codex/i },
     { label: 'Claude Code', rx: /claude/i },
-    { label: 'Node / MCP / LSP', rx: /tsserver|pyright|rust-analyzer|omnisharp/i },
+    { label: 'MCP Server', rx: /\bmcp\b/i },
+    { label: 'Node / MCP / LSP', rx: /tsserver|pyright|pylance|rust-analyzer|omnisharp/i },
+    { label: 'Unity / Shader Compiler', rx: /UnityShaderCompiler|Unity\.Licensing/i },
     { label: 'Headless Browser', rx: /chromedriver|playwright/i },
   ];
 
@@ -379,6 +403,9 @@ export async function analyzeHostHealth(targetDir, { checkNetwork = false, cpuSa
     uptimeHours,
     nandTempC: thermals.nandTempC,
   });
+  if (thermals.nandTempC === null && typeof ssd.nandTempC === 'number') {
+    thermals.nandTempC = ssd.nandTempC;
+  }
 
   const findings = [];
   let score = 100;

@@ -13,6 +13,9 @@ import {
   detectProjectStack,
   inspectGpuAndThermals,
   inspectSsdHealth,
+  parseNvidiaSmiLine,
+  parseWindowsGpuPsJson,
+  parseWindowsSsdPsJson,
   runFullAutoHeal,
   terminateAgentProcess,
   handleRpcMethod,
@@ -278,6 +281,25 @@ test('Visual GUI Dashboard: serves local cockpit, enforces CSRF token, and runs 
     assert.ok(healJson.snapshot.summary.agentScore >= 85);
     assert.ok(fs.existsSync(path.join(dir, '.codexignore')));
     assert.ok(fs.existsSync(path.join(dir, 'AGENTS.md')));
+
+    // Verify Windows / cross-platform Native Floating HUD bridge state synchronization
+    const pinRes = await dispatch('POST', '/api/native-bridge', { type: 'setAlwaysOnTop', pinned: false }, {
+      'x-doctor-token': controller.csrfToken,
+    });
+    assert.equal(pinRes.status, 200);
+    await dispatch('POST', '/api/native-bridge', { type: 'resize', width: 750, height: 610 }, {
+      'x-doctor-token': controller.csrfToken,
+    });
+    await dispatch('POST', '/api/native-bridge', { type: 'updateBadge', score: 94, urgentCount: 0 }, {
+      'x-doctor-token': controller.csrfToken,
+    });
+    const bridgeGet = await dispatch('GET', '/api/native-bridge');
+    assert.equal(bridgeGet.status, 200);
+    const bridgeJson = JSON.parse(bridgeGet.text);
+    assert.equal(bridgeJson.pinned, false);
+    assert.equal(bridgeJson.width, 750);
+    assert.equal(bridgeJson.height, 610);
+    assert.equal(bridgeJson.score, 94);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -298,4 +320,47 @@ test('Hardware Telemetry: inspects GPU, thermals, and SSD SMART lifespan index c
   assert.ok(ssd.healthScore >= 0 && ssd.healthScore <= 100);
   assert.equal(ssd.swapAmplificationActive, true);
   assert.equal(ssd.wearRisk, 'HIGH');
+});
+
+test('Windows Hardware Telemetry Parsers: accurately parse NVIDIA SMI, WMI GPU/ACPI thermals, and NVMe reliability counters', () => {
+  const nv = parseNvidiaSmiLine('NVIDIA GeForce RTX 4080, 37, 61, 4096, 16376');
+  assert.ok(nv);
+  assert.equal(nv.model, 'NVIDIA GeForce RTX 4080');
+  assert.equal(nv.utilizationPct, 37);
+  assert.equal(nv.tempC, 61);
+  assert.equal(nv.vramUsedBytes, 4096 * 1024 * 1024);
+  assert.equal(nv.vramAllocBytes, 16376 * 1024 * 1024);
+
+  const winGpu = parseWindowsGpuPsJson(
+    JSON.stringify({
+      name: 'AMD Radeon RX 7900 XTX',
+      adapterRamBytes: 24 * 1024 ** 3,
+      gpuUtilPct: 28,
+      vramUsedBytes: 3 * 1024 ** 3,
+      cpuTempTenthsK: 3264, // (3264 - 2731.5) / 10 = 53.25 -> 53.3°C
+    })
+  );
+  assert.ok(winGpu);
+  assert.equal(winGpu.model, 'AMD Radeon RX 7900 XTX');
+  assert.equal(winGpu.utilizationPct, 28);
+  assert.equal(winGpu.cpuTempC, 53.3);
+
+  const winSsd = parseWindowsSsdPsJson(
+    JSON.stringify({
+      model: 'Samsung SSD 990 PRO 2TB',
+      healthStatus: 'Healthy',
+      tempC: 43,
+      wear: 4,
+      readErrors: 0,
+      writeErrors: 0,
+      sessionReadBytes: 80 * 1024 ** 3,
+      sessionWriteBytes: 120 * 1024 ** 3,
+    })
+  );
+  assert.ok(winSsd);
+  assert.equal(winSsd.model, 'Samsung SSD 990 PRO 2TB');
+  assert.equal(winSsd.smartStatus, 'Verified');
+  assert.equal(winSsd.lifeRemainingPct, 96);
+  assert.equal(winSsd.nandTempC, 43);
+  assert.equal(winSsd.mediaErrors, 0);
 });

@@ -1,0 +1,85 @@
+name: Release Desktop Apps
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to build & upload desktop bundles for (e.g. v0.4.0)'
+        required: true
+        default: 'v0.4.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Determine release tag
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.event.inputs.tag }}") { "${{ github.event.inputs.tag }}" } else { "${{ github.ref_name }}" }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+      - name: Compile Native Windows Floating HUD (.exe + System Tray)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path ./dist-win | Out-Null
+          powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-windows-app.ps1 -OutDir ./dist-win
+          $zipName = "agent-ctx-doctor-$('${{ steps.meta.outputs.tag }}')-windows-x64-app.zip"
+          Compress-Archive -Path ./dist-win/AIHealthDoctor-Windows-x64 -DestinationPath ./$zipName -Force
+          "zip=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+        id: pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-floating-hud
+          path: ${{ steps.pkg.outputs.zip }}
+      - name: Attach Windows .exe bundle to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $zip = "${{ steps.pkg.outputs.zip }}"
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "agent-ctx-doctor $tag" --generate-notes 2>$null | Out-Null
+          }
+          gh release upload $tag $zip --clobber
+
+  build-macos-app:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Determine release tag
+        id: meta
+        run: |
+          TAG="${{ github.event.inputs.tag }}"
+          if [ -z "$TAG" ]; then TAG="${{ github.ref_name }}"; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Compile Native macOS Floating HUD (.app + Menu Bar)
+        id: pkg
+        run: |
+          mkdir -p ./dist-mac
+          bash ./scripts/build-macos-app.sh ./dist-mac
+          ZIP_NAME="agent-ctx-doctor-${{ steps.meta.outputs.tag }}-macos-arm64-app.zip"
+          ditto -c -k --sequesterRsrc --keepParent "./dist-mac/AI健康小医生.app" "./$ZIP_NAME"
+          echo "zip=$ZIP_NAME" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64-floating-hud
+          path: ${{ steps.pkg.outputs.zip }}
+      - name: Attach macOS .app bundle to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          ZIP="${{ steps.pkg.outputs.zip }}"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "agent-ctx-doctor $TAG" --generate-notes || true
+          fi
+          gh release upload "$TAG" "$ZIP" --clobber

@@ -132,6 +132,85 @@ function readAppleThermalSensors() {
 }
 
 /**
+ * Parse a single CSV line from `nvidia-smi --query-gpu=name,utilization.gpu,temperature.gpu,memory.used,memory.total --format=csv,noheader,nounits`.
+ */
+export function parseNvidiaSmiLine(line) {
+  if (!line || typeof line !== 'string') return null;
+  const parts = line.split(',').map((s) => s.trim());
+  if (parts.length < 4 || !parts[0]) return null;
+  const util = Number(parts[1]);
+  const temp = Number(parts[2]);
+  const usedMiB = Number(parts[3]);
+  const totalMiB = parts.length >= 5 ? Number(parts[4]) : 0;
+  return {
+    model: parts[0],
+    utilizationPct: Number.isFinite(util) ? Math.max(0, Math.min(100, Math.round(util))) : 0,
+    tempC: Number.isFinite(temp) && temp > 0 && temp < 130 ? Number(temp.toFixed(1)) : null,
+    vramUsedBytes: Number.isFinite(usedMiB) && usedMiB > 0 ? Math.round(usedMiB * 1024 * 1024) : 0,
+    vramAllocBytes: Number.isFinite(totalMiB) && totalMiB > 0 ? Math.round(totalMiB * 1024 * 1024) : 0,
+  };
+}
+
+/**
+ * Parse batched Windows PowerShell GPU & ACPI thermal JSON output.
+ */
+export function parseWindowsGpuPsJson(rawJson) {
+  if (!rawJson || typeof rawJson !== 'string') return null;
+  try {
+    const p = JSON.parse(rawJson.trim());
+    const cpuTempK10 = Number(p.cpuTempTenthsK);
+    let cpuTempC = null;
+    if (Number.isFinite(cpuTempK10) && cpuTempK10 > 2732 && cpuTempK10 < 4000) {
+      cpuTempC = Number(((cpuTempK10 - 2731.5) / 10).toFixed(1));
+    } else if (typeof p.cpuTempC === 'number' && p.cpuTempC > 5 && p.cpuTempC < 125) {
+      cpuTempC = Number(p.cpuTempC.toFixed(1));
+    }
+    const util = Number(p.gpuUtilPct);
+    const vramUsed = Number(p.vramUsedBytes);
+    const vramTotal = Number(p.adapterRamBytes);
+    return {
+      model: p.name || 'Windows GPU',
+      utilizationPct: Number.isFinite(util) ? Math.max(0, Math.min(100, Math.round(util))) : 0,
+      vramUsedBytes: Number.isFinite(vramUsed) && vramUsed > 0 ? Math.round(vramUsed) : 0,
+      vramAllocBytes: Number.isFinite(vramTotal) && vramTotal > 0 ? Math.round(vramTotal) : 0,
+      cpuTempC,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Parse batched Windows PowerShell PhysicalDisk + StorageReliabilityCounter + PerfRawData JSON output.
+ */
+export function parseWindowsSsdPsJson(rawJson) {
+  if (!rawJson || typeof rawJson !== 'string') return null;
+  try {
+    const p = JSON.parse(rawJson.trim());
+    const health = String(p.healthStatus || 'Unknown').trim();
+    const smartStatus = health === 'Healthy' ? 'Verified' : health || 'Unknown';
+    const wear = typeof p.wear === 'number' ? p.wear : (p.wear !== null && p.wear !== undefined && p.wear !== '' ? Number(p.wear) : NaN);
+    const lifeRemainingPct = Number.isFinite(wear) && wear >= 0 && wear <= 100 ? Math.max(0, 100 - Math.round(wear)) : null;
+    const temp = typeof p.tempC === 'number' ? p.tempC : (p.tempC !== null && p.tempC !== undefined && p.tempC !== '' ? Number(p.tempC) : NaN);
+    const nandTempC = Number.isFinite(temp) && temp > 0 && temp < 120 ? Number(temp.toFixed(1)) : null;
+    const readBytes = Number(p.sessionReadBytes) || 0;
+    const writeBytes = Number(p.sessionWriteBytes) || 0;
+    const mediaErrors = (Number(p.readErrors) || 0) + (Number(p.writeErrors) || 0);
+    return {
+      model: p.model || 'Windows SSD',
+      smartStatus,
+      lifeRemainingPct,
+      nandTempC,
+      sessionReadBytes: Math.max(0, readBytes),
+      sessionWriteBytes: Math.max(0, writeBytes),
+      mediaErrors: Math.max(0, mediaErrors),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Inspect GPU model, core count, live utilization %, active VRAM, and GPU die temperature.
  */
 export function inspectGpuAndThermals() {
@@ -254,37 +333,81 @@ export function inspectGpuAndThermals() {
 
   if (plat === 'win32') {
     let gpuModel = 'Windows GPU';
+    let utilizationPct = 0;
+    let gpuTempC = null;
+    let cpuTempC = null;
+    let vramUsedBytes = 0;
     let vramAllocBytes = 0;
+    let hasNvidia = false;
+
+    // 1. Fast path (<60ms): NVIDIA GPUs via built-in `nvidia-smi` (covers RTX/GTX dev & Unity workstations)
     try {
-      const out = execSync(
-        'powershell -NoProfile -Command "Get-CimInstance Win32_VideoController | Select-Object -First 1 Name,AdapterRAM | ConvertTo-Json -Compress"',
-        { encoding: 'utf8', timeout: 2500, stdio: ['ignore', 'pipe', 'ignore'] }
+      const nv = execSync(
+        'nvidia-smi --query-gpu=name,utilization.gpu,temperature.gpu,memory.used,memory.total --format=csv,noheader,nounits',
+        { encoding: 'utf8', timeout: 1500, stdio: ['ignore', 'pipe', 'ignore'] }
       ).trim();
-      if (out) {
-        const parsed = JSON.parse(out);
-        gpuModel = parsed.Name || gpuModel;
-        vramAllocBytes = Number(parsed.AdapterRAM) || 0;
+      const parsedNv = parseNvidiaSmiLine(nv.split(/\r?\n/)[0]);
+      if (parsedNv) {
+        hasNvidia = true;
+        gpuModel = parsedNv.model;
+        utilizationPct = parsedNv.utilizationPct;
+        gpuTempC = parsedNv.tempC;
+        vramUsedBytes = parsedNv.vramUsedBytes;
+        vramAllocBytes = parsedNv.vramAllocBytes;
       }
     } catch {
-      // ignore
+      // nvidia-smi not installed (AMD / Intel GPU); fall through to WMI GPU Performance Counters
     }
+
+    // 2. WMI / Performance Counter query for AMD/Intel GPUs + ACPI CPU thermal zone
+    try {
+      const psCmd = [
+        '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;',
+        '$vc = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Select-Object -First 1 Name,AdapterRAM;',
+        '$eng = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "engtype_(3D|Compute|Copy|VideoDecode)" } | Measure-Object -Property UtilizationPercentage -Sum;',
+        '$mem = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory -ErrorAction SilentlyContinue | Measure-Object -Property DedicatedUsage,SharedUsage -Sum;',
+        '$tz = Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation -ErrorAction SilentlyContinue | Select-Object -First 1 HighPrecisionTemperature,Temperature;',
+        '$ded = 0; if ($mem) { foreach ($m in $mem) { if ($m.Property -eq "DedicatedUsage" -and $m.Sum) { $ded = [int64]$m.Sum } } };',
+        '$tk = $null; if ($tz) { if ($tz.HighPrecisionTemperature -gt 2732) { $tk = $tz.HighPrecisionTemperature } elseif ($tz.Temperature -gt 273) { $tk = $tz.Temperature * 10 } };',
+        '@{ name = if ($vc) { $vc.Name } else { $null }; adapterRamBytes = if ($vc) { [int64]$vc.AdapterRAM } else { 0 }; gpuUtilPct = if ($eng -and $eng.Sum) { [math]::Min(100, [math]::Round($eng.Sum)) } else { 0 }; vramUsedBytes = $ded; cpuTempTenthsK = $tk } | ConvertTo-Json -Compress',
+      ].join(' ');
+      const out = execSync(`powershell -NoProfile -Command "${psCmd.replace(/"/g, '\\"')}"`, {
+        encoding: 'utf8',
+        timeout: 2800,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+      const parsedWin = parseWindowsGpuPsJson(out);
+      if (parsedWin) {
+        cpuTempC = parsedWin.cpuTempC;
+        if (!hasNvidia) {
+          gpuModel = parsedWin.model || gpuModel;
+          utilizationPct = parsedWin.utilizationPct;
+          vramUsedBytes = parsedWin.vramUsedBytes;
+          vramAllocBytes = parsedWin.vramAllocBytes;
+        }
+      }
+    } catch {
+      // ignore on restricted Windows environments
+    }
+
+    const hottest = Math.max(cpuTempC || 0, gpuTempC || 0);
     return {
       gpu: {
         model: gpuModel,
         cores: null,
-        utilizationPct: 0,
-        rendererPct: 0,
+        utilizationPct,
+        rendererPct: utilizationPct,
         tilerPct: 0,
-        vramUsedBytes: 0,
+        vramUsedBytes,
         vramAllocBytes,
-        tempC: null,
+        tempC: gpuTempC,
       },
       thermals: {
-        cpuTempC: null,
-        gpuTempC: null,
+        cpuTempC,
+        gpuTempC,
         nandTempC: null,
-        thermalState: 'Nominal',
-        throttled: false,
+        thermalState: hottest >= 90 ? 'Serious' : (hottest >= 82 ? 'Fair' : 'Nominal'),
+        throttled: hottest >= 94,
       },
     };
   }
@@ -366,14 +489,27 @@ export function inspectSsdHealth({ disk = {}, memory = {}, uptimeHours = 1, nand
     }
   } else if (plat === 'win32') {
     try {
-      const ps = execSync(
-        'powershell -NoProfile -Command "Get-PhysicalDisk | Select-Object -First 1 FriendlyName,HealthStatus | ConvertTo-Json -Compress"',
-        { encoding: 'utf8', timeout: 2500, stdio: ['ignore', 'pipe', 'ignore'] }
-      ).trim();
-      if (ps) {
-        const p = JSON.parse(ps);
-        model = p.FriendlyName || model;
-        smartStatus = p.HealthStatus === 'Healthy' ? 'Verified' : (p.HealthStatus || 'Unknown');
+      const psSsd = [
+        '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;',
+        '$d = Get-PhysicalDisk -ErrorAction SilentlyContinue | Sort-Object -Property Size -Descending | Select-Object -First 1;',
+        '$r = if ($d) { Get-StorageReliabilityCounter -PhysicalDisk $d -ErrorAction SilentlyContinue } else { $null };',
+        '$p = Get-CimInstance Win32_PerfRawData_PerfDisk_PhysicalDisk -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq "_Total" } | Select-Object -First 1;',
+        '@{ model = if ($d) { $d.FriendlyName } else { "Windows SSD" }; healthStatus = if ($d) { [string]$d.HealthStatus } else { "Unknown" }; tempC = if ($r -and $r.Temperature -gt 0) { [double]$r.Temperature } else { $null }; wear = if ($r -and $null -ne $r.Wear) { [double]$r.Wear } else { $null }; readErrors = if ($r -and $r.ReadErrorsTotal) { [int64]$r.ReadErrorsTotal } else { 0 }; writeErrors = if ($r -and $r.WriteErrorsTotal) { [int64]$r.WriteErrorsTotal } else { 0 }; sessionReadBytes = if ($p -and $p.DiskReadBytesPersec) { [int64]$p.DiskReadBytesPersec } else { 0 }; sessionWriteBytes = if ($p -and $p.DiskWriteBytesPersec) { [int64]$p.DiskWriteBytesPersec } else { 0 } } | ConvertTo-Json -Compress',
+      ].join(' ');
+      const ps = execSync(`powershell -NoProfile -Command "${psSsd.replace(/"/g, '\\"')}"`, {
+        encoding: 'utf8',
+        timeout: 2800,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+      const parsedSsd = parseWindowsSsdPsJson(ps);
+      if (parsedSsd) {
+        model = parsedSsd.model;
+        smartStatus = parsedSsd.smartStatus;
+        if (parsedSsd.lifeRemainingPct !== null) lifeRemainingPct = parsedSsd.lifeRemainingPct;
+        if (parsedSsd.nandTempC !== null) nandTempC = parsedSsd.nandTempC;
+        sessionReadBytes = parsedSsd.sessionReadBytes;
+        sessionWriteBytes = parsedSsd.sessionWriteBytes;
+        mediaErrors = parsedSsd.mediaErrors;
       }
     } catch {
       // ignore

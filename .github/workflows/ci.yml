@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
         node: [20, 22]
     runs-on: ${{ matrix.os }}
     steps:
@@ -23,3 +23,9 @@ jobs:
         run: npm test
       - name: Smoke test CLI dual-dimension check
         run: node ./bin/cli.js check --json
+      - name: Compile & smoke-test Native Windows Floating HUD (.exe)
+        if: matrix.os == 'windows-latest' && matrix.node == 22
+        run: npm run build:win
+      - name: Compile Native macOS Floating HUD (.app)
+        if: matrix.os == 'macos-latest' && matrix.node == 22
+        run: npm run build:mac

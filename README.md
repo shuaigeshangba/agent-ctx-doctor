@@ -34,8 +34,8 @@ In real engineering workflows, perceived agent degradation comes from **two coup
 
 ### 2. Host Machine & Hardware Lifespan Telemetry
 - **True Instantaneous CPU Load & Die Temperature (`°C`)**: Dual-point CPU time-slice sampling plus real Apple Silicon `IOHIDEventSystemClient` die temperatures (zero `sudo` required) and thermal throttling state.
-- **Live GPU Core, VRAM & Temperature Radar**: Monitors GPU core utilization %, active VRAM allocation (`IOAccelerator` on Apple Silicon, `nvidia-smi` on Linux, WMI on Windows), and GPU die temperature.
-- **Accurate Memory, Swap & SSD Lifespan / Write-Amplification Index**: Parses native `vm_stat` + `sysctl vm.swapusage` on macOS and `MemAvailable` on Linux, verifies SSD SMART health & zero media errors, measures NAND flash temperature + daily write volume (`GiB/day`), and alerts when heavy Swap + >90% full disk triggers destructive NAND write amplification.
+- **Live GPU Core, VRAM & Temperature Radar**: Monitors GPU core utilization %, active VRAM allocation, and GPU die temperature across Apple Silicon (`IOAccelerator` + `IOHIDEventSystemClient`), Windows (`nvidia-smi` for NVIDIA RTX/GTX + WMI `GPUPerformanceCounters` & ACPI thermal zones for AMD/Intel), and Linux.
+- **Accurate Memory, Swap & SSD Lifespan / Write-Amplification Index**: Parses native `vm_stat` + `sysctl vm.swapusage` on macOS, `Win32_PageFileUsage` on Windows, and `MemAvailable` on Linux; verifies SSD SMART health & NVMe wear (`Get-StorageReliabilityCounter` / `IOBlockStorageDriver`), measures NAND flash temperature + daily write volume (`GiB/day`), and alerts when heavy Swap + >90% full disk triggers destructive NAND write amplification.
 - **AI / MCP / LSP Process Footprint Radar & Safe Cleaner**: Tracks RAM/CPU across active `codex`, `claude`, `mcp`, `tsserver`, `pyright`, `rust-analyzer`, `OmniSharp`, and headless browsers with guarded `SIGTERM` cleanup.
 - **Optional AI Gateway Latency Check (`--net`)**: Measures live HTTPS handshake latency to OpenAI, Anthropic, and GitHub gateways.
 
@@ -44,8 +44,9 @@ In real engineering workflows, perceived agent degradation comes from **two coup
 - Safely modularizes oversized `AGENTS.md` files into `docs/agent-rules/*` with an on-demand routing index (saving `AGENTS.backup.md` automatically).
 - Generates a compact `~1,200-token` **`CONTEXT_HANDOFF.md`** anchor capturing active Git branch, recent commits, dirty files, verified commands, and directory map—letting you open a fresh, full-IQ session with zero amnesia.
 
-### 4. Native Always-on-Top Floating HUD App (`v0.3.0`), Visual GUI (`ui`) & MCP Server (`mcp`)
-- **New in `v0.3.0` — Native macOS Always-on-Top Floating HUD & Menu Bar App (`npm run build:mac` / Releases `.zip`)**: Compiled native `AppKit` + `WebKit` floating desktop widget (`NSWindow.Level.floating`) with macOS top Menu Bar live score badge (`🩺 95`), native `NSOpenPanel` folder picker, and **progressive-disclosure minimal HUD**—calm and compact when healthy, pulsing to expand full prescriptions and one-click cures only when urgent issues arise.
+### 4. Native macOS (`.app`) & Windows (`.exe`) Always-on-Top Floating HUD (`v0.4.0`), Visual GUI (`ui`) & MCP Server (`mcp`)
+- **New in `v0.4.0` — Native Windows Always-on-Top Floating HUD & System Tray App (`npm run build:win` / Releases `windows-x64-app.zip`)**: Zero-dependency Win32 `HWND_TOPMOST` + `NotifyIcon` bottom-right System Tray executable (`AIHealthDoctor.exe` / `AI健康小医生.exe`) paired with full Windows NVIDIA/AMD/Intel GPU utilization, die temperature, PageFile Swap, and NVMe SMART wear/lifespan telemetry.
+- **Native macOS Always-on-Top Floating HUD & Menu Bar App (`npm run build:mac` / Releases `macos-arm64-app.zip`)**: Compiled native `AppKit` + `WebKit` floating desktop widget (`NSWindow.Level.floating`) with macOS top Menu Bar live score badge (`🩺 95`), native `NSOpenPanel` folder picker, and **progressive-disclosure minimal HUD**—calm and compact when healthy, pulsing to expand full prescriptions and one-click cures only when urgent issues arise.
 - **Surgical Game-Engine Shields (`Unity`, `Godot`, `Unreal`)**: Shields binary textures/audio/meshes and `Library/` caches while preserving `.unity`, `.prefab`, and `.meta` GUID script-reference searchability.
 - Launch via browser/chromeless window anywhere with `npx agent-ctx-doctor ui`, watch in terminal via `npx agent-ctx-doctor live`, or attach `agent-ctx-doctor mcp` over standard JSON-RPC 2.0 `stdio`.
 
