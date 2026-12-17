@@ -23,7 +23,7 @@
     "build:mac": "bash ./scripts/build-macos-app.sh",
     "build:win": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-windows-app.ps1",
     "live": "node ./bin/cli.js live",
-    "test": "node --test test/*.test.js",
+    "test": "node --test",
     "check": "node ./bin/cli.js check"
   },
   "keywords": [
