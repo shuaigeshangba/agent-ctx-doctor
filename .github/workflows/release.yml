@@ -31,7 +31,11 @@ jobs:
           New-Item -ItemType Directory -Force -Path ./dist-win | Out-Null
           powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-windows-app.ps1 -OutDir ./dist-win
           $zipName = "agent-ctx-doctor-$('${{ steps.meta.outputs.tag }}')-windows-x64-app.zip"
-          Compress-Archive -Path ./dist-win/AIHealthDoctor-Windows-x64 -DestinationPath ./$zipName -Force
+          if (Test-Path ./$zipName) { Remove-Item -Force ./$zipName }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $srcDir = (Resolve-Path ./dist-win/AIHealthDoctor-Windows-x64).Path
+          $dstZip = Join-Path (Get-Location).Path $zipName
+          [System.IO.Compression.ZipFile]::CreateFromDirectory($srcDir, $dstZip, [System.IO.Compression.CompressionLevel]::Optimal, $true, [System.Text.Encoding]::UTF8)
           "zip=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
         id: pkg
       - uses: actions/upload-artifact@v4
