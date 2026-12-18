@@ -37,11 +37,11 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
       - name: Publish to npm via OIDC Trusted Publisher (with Provenance)
         run: |
-          npm install -g npm@latest
-          PKG_VER="$(node -p "require('./package.json').version")"
-          if npm view "agent-ctx-doctor@${PKG_VER}" version >/dev/null 2>&1; then
-            echo "agent-ctx-doctor@${PKG_VER} is already published on npm; skipping."
+          PKG_VER="$(node -e "import fs from 'node:fs'; console.log(JSON.parse(fs.readFileSync('./package.json','utf8')).version)")"
+          if curl -fsSL "https://registry.npmjs.org/agent-ctx-doctor/${PKG_VER}" >/dev/null 2>&1; then
+            echo "agent-ctx-doctor@${PKG_VER} is already published on npm; skipping duplicate publish cleanly."
           else
+            npm install -g npm@latest
             npm publish --provenance --access public
           fi
 
