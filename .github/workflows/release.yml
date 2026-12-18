@@ -13,8 +13,38 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 jobs:
+  publish-npm:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Determine release tag
+        id: meta
+        run: |
+          TAG="${{ github.event.inputs.tag }}"
+          if [ -z "$TAG" ]; then TAG="${{ github.ref_name }}"; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+      - name: Publish to npm via OIDC Trusted Publisher (with Provenance)
+        run: |
+          npm install -g npm@latest
+          PKG_VER="$(node -p "require('./package.json').version")"
+          if npm view "agent-ctx-doctor@${PKG_VER}" version >/dev/null 2>&1; then
+            echo "agent-ctx-doctor@${PKG_VER} is already published on npm; skipping."
+          else
+            npm publish --provenance --access public
+          fi
+
   build-windows-exe:
     runs-on: windows-latest
     steps:
