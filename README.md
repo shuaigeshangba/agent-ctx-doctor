@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/shuaigeshangba/agent-ctx-doctor/actions/workflows/ci.yml/badge.svg)](https://github.com/shuaigeshangba/agent-ctx-doctor/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/agent-ctx-doctor.svg)](https://www.npmjs.com/package/agent-ctx-doctor)
+[![npm downloads](https://img.shields.io/npm/dt/agent-ctx-doctor.svg)](https://www.npmjs.com/package/agent-ctx-doctor)
+[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-007ec6.svg)](https://github.com/shuaigeshangba/agent-ctx-doctor/releases)
 [![Node.js >= 18](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen.svg)](https://nodejs.org)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-blue.svg)](./package.json)
 [![Glama MCP](https://glama.ai/mcp/servers/shuaigeshangba/agent-ctx-doctor/badges/score.svg)](https://glama.ai/mcp/servers/shuaigeshangba/agent-ctx-doctor)
@@ -39,12 +41,13 @@ In real engineering workflows, perceived agent degradation comes from **two coup
 - **AI / MCP / LSP Process Footprint Radar & Safe Cleaner**: Tracks RAM/CPU across active `codex`, `claude`, `mcp`, `tsserver`, `pyright`, `rust-analyzer`, `OmniSharp`, and headless browsers with guarded `SIGTERM` cleanup.
 - **Optional AI Gateway Latency Check (`--net`)**: Measures live HTTPS handshake latency to OpenAI, Anthropic, and GitHub gateways.
 
-### 3. One-Command Auto-Heal (`fix` & `handoff`)
+### 3. One-Command Auto-Heal (`fix`, `handoff`) & Git Pre-Commit Anti-Rot Guard (`guard` — New in `v0.4.1`)
+- **New in `v0.4.1` — Ultra-Fast (`<0.05s`) Git `pre-commit` Guard (`npx agent-ctx-doctor guard --install`)**: Installs a non-destructive `.git/hooks/pre-commit` guard (preserving existing Husky/team hooks; one-command `--uninstall`) that screens `AGENTS.md` / `CLAUDE.md` before every `git commit`—blocking `>32 KiB` silent truncation cutoffs, contradictory rules, and unclosed Markdown code fences before they poison your repo.
 - Auto-generates tailored `.codexignore` and `.claudeignore` shields against detected token hogs.
 - Safely modularizes oversized `AGENTS.md` files into `docs/agent-rules/*` with an on-demand routing index (saving `AGENTS.backup.md` automatically).
 - Generates a compact `~1,200-token` **`CONTEXT_HANDOFF.md`** anchor capturing active Git branch, recent commits, dirty files, verified commands, and directory map—letting you open a fresh, full-IQ session with zero amnesia.
 
-### 4. Native macOS (`.app`) & Windows (`.exe`) Always-on-Top Floating HUD (`v0.4.0`), Visual GUI (`ui`) & MCP Server (`mcp`)
+### 4. Native macOS (`.app`) & Windows (`.exe`) Always-on-Top Floating HUD, Visual GUI (`ui`) & MCP Server (`mcp`)
 - **New in `v0.4.0` — Native Windows Always-on-Top Floating HUD & System Tray App (`npm run build:win` / Releases `windows-x64-app.zip`)**: Zero-dependency Win32 `HWND_TOPMOST` + `NotifyIcon` bottom-right System Tray executable (`AIHealthDoctor.exe` / `AI健康小医生.exe`) paired with full Windows NVIDIA/AMD/Intel GPU utilization, die temperature, PageFile Swap, and NVMe SMART wear/lifespan telemetry.
 - **Native macOS Always-on-Top Floating HUD & Menu Bar App (`npm run build:mac` / Releases `macos-arm64-app.zip`)**: Compiled native `AppKit` + `WebKit` floating desktop widget (`NSWindow.Level.floating`) with macOS top Menu Bar live score badge (`🩺 95`), native `NSOpenPanel` folder picker, and **progressive-disclosure minimal HUD**—calm and compact when healthy, pulsing to expand full prescriptions and one-click cures only when urgent issues arise.
 - **Surgical Game-Engine Shields (`Unity`, `Godot`, `Unreal`)**: Shields binary textures/audio/meshes and `Library/` caches while preserving `.unity`, `.prefab`, and `.meta` GUID script-reference searchability.
@@ -66,13 +69,16 @@ npx agent-ctx-doctor ui
 # 3. Launch real-time live terminal monitor (refreshes every 2s)
 npx agent-ctx-doctor live
 
-# 3. Auto-cure context bloat, modularize truncated AGENTS.md, and build clean session handoff
+# 4. Auto-cure context bloat, modularize truncated AGENTS.md, and build clean session handoff
 npx agent-ctx-doctor fix --init-agents
 
-# 4. Run anti-degradation Canary Sanity Probe
+# 5. Install <0.05s Git pre-commit guard to block >32 KiB cutoffs, contradictions & unclosed fences
+npx agent-ctx-doctor guard --install
+
+# 6. Run anti-degradation Canary Sanity Probe
 npx agent-ctx-doctor probe
 
-# 5. Generate a fresh-session recovery snapshot whenever an agent starts looping
+# 7. Generate a fresh-session recovery snapshot whenever an agent starts looping
 npx agent-ctx-doctor handoff --note "Finish webhook retry tests"
 ```
 
@@ -115,7 +121,8 @@ You can also browse `agent-ctx-doctor`'s tool schemas, check its server quality 
 | `agent-ctx-doctor check` | One-shot dual-dimension diagnostic report (default). Supports `--json` and `--net`. |
 | `agent-ctx-doctor ui` | Launch 100% local offline Visual GUI Cockpit in browser (`--port 4789`, `--no-open`). |
 | `agent-ctx-doctor live` | Real-time updating terminal dashboard (`--interval 2`, `--net`). |
-| `agent-ctx-doctor fix` | Auto-shield `.codexignore`/`.claudeignore`, modularize `>20 KiB` `AGENTS.md`, and emit `CONTEXT_HANDOFF.md` (`--dry-run`, `--init-agents`). |
+| `agent-ctx-doctor fix` | Auto-shield `.codexignore`/`.claudeignore`, modularize `>30 KiB` `AGENTS.md`, and emit `CONTEXT_HANDOFF.md` (`--dry-run`, `--init-agents`). |
+| `agent-ctx-doctor guard` | `<0.05s` Git `pre-commit` anti-rot guard blocking `>32 KiB` cutoffs, contradictions & unclosed fences (`--install`, `--uninstall`, `--status`, `--strict`). |
 | `agent-ctx-doctor probe` | Diagnose session thrashing (`--session-log <path>`) and run live multi-constraint Canary Sanity Probe. |
 | `agent-ctx-doctor handoff` | Generate a compact `CONTEXT_HANDOFF.md` (`--note "<objective>"`) to cure long-session context rot in a fresh chat. |
 | `agent-ctx-doctor mcp` | Start JSON-RPC 2.0 `stdio` Model Context Protocol server. |

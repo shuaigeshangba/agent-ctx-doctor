@@ -31,6 +31,16 @@ export {
 } from './healers/auto-heal.js';
 
 export {
+  GUARD_HOOK_START,
+  GUARD_HOOK_END,
+  resolveGitHooksLocation,
+  runGitGuardCheck,
+  installGitGuardHook,
+  uninstallGitGuardHook,
+  inspectGitGuardStatus,
+} from './healers/git-guard.js';
+
+export {
   inspectGpuAndThermals,
   inspectSsdHealth,
   parseNvidiaSmiLine,

@@ -1,6 +1,6 @@
 {
   "name": "agent-ctx-doctor",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Dual-dimension real-time health monitor, anti-degradation (context-rot) detector, and auto-healer for AI coding agents (Codex CLI, Claude Code, Cursor) and host machines.",
   "type": "module",
   "bin": {
@@ -24,7 +24,8 @@
     "build:win": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-windows-app.ps1",
     "live": "node ./bin/cli.js live",
     "test": "node --test",
-    "check": "node ./bin/cli.js check"
+    "check": "node ./bin/cli.js check",
+    "guard": "node ./bin/cli.js guard"
   },
   "keywords": [
     "codex",
@@ -40,7 +41,9 @@
     "system-health",
     "token-optimizer",
     "unity",
-    "gui-dashboard"
+    "gui-dashboard",
+    "pre-commit",
+    "git-hooks"
   ],
   "engines": {
     "node": ">=18.0.0"

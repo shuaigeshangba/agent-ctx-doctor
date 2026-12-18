@@ -8,6 +8,12 @@ import {
   generateCleanHandoff,
 } from '../src/healers/auto-heal.js';
 import {
+  runGitGuardCheck,
+  installGitGuardHook,
+  uninstallGitGuardHook,
+  inspectGitGuardStatus,
+} from '../src/healers/git-guard.js';
+import {
   computeOverallHealth,
   renderDualReport,
 } from '../src/ui/reporter.js';
@@ -31,6 +37,11 @@ function parseArgs(argv) {
     sessionLog: null,
     model: null,
     note: '',
+    install: false,
+    uninstall: false,
+    status: false,
+    strict: false,
+    maxKb: 32,
     help: false,
   };
 
@@ -47,6 +58,11 @@ function parseArgs(argv) {
     else if (a === '--net') flags.net = true;
     else if (a === '--dry-run') flags.dryRun = true;
     else if (a === '--init-agents') flags.initAgents = true;
+    else if (a === '--install' || (command === 'guard' && a === 'install')) flags.install = true;
+    else if (a === '--uninstall' || (command === 'guard' && a === 'uninstall')) flags.uninstall = true;
+    else if (a === '--status' || (command === 'guard' && a === 'status')) flags.status = true;
+    else if (a === '--strict') flags.strict = true;
+    else if (a === '--max-kb' && args[i + 1]) flags.maxKb = Math.max(4, Number(args[++i]) || 32);
     else if (a === '--watch' || a === '-w') command = 'live';
     else if ((a === '-d' || a === '--dir') && args[i + 1]) flags.dir = path.resolve(args[++i]);
     else if (a === '--interval' && args[i + 1]) flags.interval = Math.max(1, Number(args[++i]) || 2);
@@ -73,6 +89,7 @@ ${ansi.bold('COMMANDS:')}
   ui         Launch local Visual GUI Application Dashboard in browser (100% offline 127.0.0.1 cockpit)
   live       Launch real-time dual-dimension terminal monitor (live CPU/RAM/Swap + Context Rot radar)
   fix        Auto-cure degradation: shield token hogs (.codexignore/.claudeignore), modularize >32KiB AGENTS.md, create handoff
+  guard      Fast (<0.05s) Git pre-commit anti-rot guard (--install / --uninstall) blocking >32KiB cutoffs, contradictions & unclosed fences
   probe      Run anti-degradation Canary Sanity Probe (offline session loop check + optional live API reasoning check)
   handoff    Generate a compact ~1.2k-token CONTEXT_HANDOFF.md to restart a degraded session with zero amnesia
   mcp        Start built-in JSON-RPC 2.0 MCP server over stdio for Codex CLI / Claude Code / Cursor
@@ -83,6 +100,8 @@ ${ansi.bold('OPTIONS:')}
   --session-log <file>     Analyze an agent session transcript for thrashing & context saturation
   --init-agents            Initialize a clean starter AGENTS.md during \`fix\` if none exists
   --dry-run                Preview \`fix\` actions without writing files
+  --install / --uninstall  Install or remove non-destructive Git \`pre-commit\` hook during \`guard\`
+  --strict                 Also block >20 KiB bloated instruction files during \`guard\`
   --interval <sec>         Refresh interval in seconds for \`live\` monitor (default: 2)
   --port <port>            Local port for \`ui\` visual dashboard (default: 4789)
   --no-open                Do not auto-open browser window when starting \`ui\`
@@ -268,6 +287,95 @@ async function main() {
       console.log('');
     }
     return;
+  }
+
+  if (command === 'guard') {
+    const cliScriptPath = path.resolve(process.argv[1]);
+
+    if (flags.install) {
+      const res = installGitGuardHook(flags.dir, {
+        cliPath: cliScriptPath,
+        strict: flags.strict,
+      });
+      if (flags.json) {
+        console.log(JSON.stringify(res, null, 2));
+      } else {
+        console.log(
+          `\n${ansi.green('✔')} Installed ${ansi.bold('agent-ctx-doctor guard')} (${res.action}) into ${ansi.cyan(res.hookPath)}\n  ${ansi.gray('Every git commit will now screen AGENTS.md / CLAUDE.md in <0.05s against 32 KiB silent truncation, contradictions, and unclosed fences.')}\n`
+        );
+      }
+      return;
+    }
+
+    if (flags.uninstall) {
+      const res = uninstallGitGuardHook(flags.dir);
+      if (flags.json) {
+        console.log(JSON.stringify(res, null, 2));
+      } else if (res.uninstalled) {
+        console.log(
+          `\n${ansi.green('✔')} Uninstalled ${ansi.bold('agent-ctx-doctor guard')} from ${ansi.cyan(res.hookPath)}${res.preservedExistingHook ? ' (existing user hook commands preserved)' : ''}.\n`
+        );
+      } else {
+        console.log(`\n${ansi.cyan('ℹ')} No agent-ctx-doctor pre-commit guard found in ${res.hookPath}.\n`);
+      }
+      return;
+    }
+
+    if (flags.status) {
+      const st = inspectGitGuardStatus(flags.dir);
+      const check = runGitGuardCheck(flags.dir, {
+        maxBytes: flags.maxKb * 1024,
+        strict: flags.strict,
+      });
+      if (flags.json) {
+        console.log(JSON.stringify({ hook: st, check }, null, 2));
+      } else {
+        console.log(
+          `\n${ansi.bold(ansi.cyan('🛡️ agent-ctx-doctor Git Pre-Commit Guard Status'))}\n` +
+            `  Hook Installed : ${st.installed ? ansi.green('YES') : ansi.yellow('NO')} ${st.hookPath ? ansi.gray(`(${st.hookPath})`) : ''}\n` +
+            `  Current Check  : ${check.passed ? ansi.green('PASS') : ansi.red('BLOCKED')} (${check.checkedFiles.length} file(s) screened in ${check.elapsedMs}ms)\n`
+        );
+      }
+      return;
+    }
+
+    const res = runGitGuardCheck(flags.dir, {
+      maxBytes: flags.maxKb * 1024,
+      strict: flags.strict,
+    });
+
+    if (flags.json) {
+      console.log(JSON.stringify(res, null, 2));
+      if (!res.passed) process.exit(1);
+      return;
+    }
+
+    if (res.passed) {
+      const filesSummary =
+        res.checkedFiles.length > 0
+          ? res.checkedFiles.map((f) => `${f.file} (${formatBytes(f.bytes)})`).join(', ')
+          : 'no instruction files modified/present';
+      console.log(
+        `${ansi.green('✔')} ${ansi.bold('agent-ctx-doctor guard')}: PASS in ${res.elapsedMs}ms — ${filesSummary}`
+      );
+      for (const w of res.warnings) {
+        console.log(`  ${ansi.yellow('⚠')} ${w.title}`);
+      }
+      return;
+    }
+
+    console.error(
+      `\n${ansi.red('✖')} ${ansi.bold('agent-ctx-doctor guard: COMMIT BLOCKED')} (${res.blocking.length} context-rot hazard${res.blocking.length > 1 ? 's' : ''} detected in ${res.elapsedMs}ms)\n`
+    );
+    for (const b of res.blocking) {
+      console.error(`  ${ansi.red('●')} [${b.id}] ${ansi.bold(b.title)}`);
+      console.error(`    ${ansi.gray(b.detail)}`);
+    }
+    console.error(
+      `\n  ${ansi.cyan('Fix')}: Run ${ansi.bold('npx agent-ctx-doctor fix')} to auto-modularize oversized AGENTS.md, or resolve contradictions / unclosed \`\`\` fences before committing.`
+    );
+    console.error(`  ${ansi.gray('Bypass once with: git commit --no-verify')}\n`);
+    process.exit(1);
   }
 
   console.error(ansi.red(`Unknown command: ${command}`));

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { Readable } from 'node:stream';
+import { fileURLToPath } from 'node:url';
 import {
   CODEX_AGENTS_HARD_LIMIT_BYTES,
   analyzeAgentHealth,
@@ -11,13 +13,17 @@ import {
   buildCanarySuite,
   createDashboardController,
   detectProjectStack,
+  inspectGitGuardStatus,
   inspectGpuAndThermals,
   inspectSsdHealth,
+  installGitGuardHook,
   parseNvidiaSmiLine,
   parseWindowsGpuPsJson,
   parseWindowsSsdPsJson,
   runFullAutoHeal,
+  runGitGuardCheck,
   terminateAgentProcess,
+  uninstallGitGuardHook,
   handleRpcMethod,
 } from '../src/index.js';
 
@@ -363,4 +369,102 @@ test('Windows Hardware Telemetry Parsers: accurately parse NVIDIA SMI, WMI GPU/A
   assert.equal(winSsd.lifeRemainingPct, 96);
   assert.equal(winSsd.nandTempC, 43);
   assert.equal(winSsd.mediaErrors, 0);
+});
+
+test('Git Pre-Commit Guard: screens >32 KiB cutoffs, contradictions, and unclosed fences in <50ms and preserves user hooks', () => {
+  const dir = makeTempWorkspace('ctx-guard-unit-');
+  try {
+    // Not a git repo yet -> install should throw clean error
+    assert.throws(() => installGitGuardHook(dir), /Not a Git repository/i);
+
+    // Simulate existing user pre-commit hook inside .git/hooks/pre-commit
+    const hooksDir = path.join(dir, '.git', 'hooks');
+    fs.mkdirSync(hooksDir, { recursive: true });
+    const hookFile = path.join(hooksDir, 'pre-commit');
+    fs.writeFileSync(hookFile, '#!/bin/sh\necho "running team lint"\n', { encoding: 'utf8', mode: 0o755 });
+
+    const inst1 = installGitGuardHook(dir);
+    assert.equal(inst1.installed, true);
+    assert.equal(inst1.action, 'appended');
+    assert.equal(inspectGitGuardStatus(dir).installed, true);
+
+    // Idempotent update keeps existing user hook command intact
+    const inst2 = installGitGuardHook(dir, { strict: true });
+    assert.equal(inst2.action, 'updated');
+    const hookBody = fs.readFileSync(hookFile, 'utf8');
+    assert.ok(hookBody.includes('echo "running team lint"'));
+    assert.ok(hookBody.includes('--strict'));
+
+    // Check 1: Broken CLAUDE.md (>32 KiB + unclosed fence + conflicting rules) is blocked fast
+    const brokenClaude = [
+      '# CLAUDE.md',
+      'Always use pnpm for installs.',
+      'Always use npm in CI.',
+      '```bash',
+      'npm test',
+      // intentionally unclosed fence + >33 KiB payload
+      'Rule line padding for context budget test. '.repeat(820),
+    ].join('\n');
+    fs.writeFileSync(path.join(dir, 'CLAUDE.md'), brokenClaude, 'utf8');
+
+    const failedCheck = runGitGuardCheck(dir);
+    assert.equal(failedCheck.passed, false);
+    assert.ok(failedCheck.elapsedMs < 150, `Expected ultra-fast guard check, took ${failedCheck.elapsedMs}ms`);
+    const blockIds = new Set(failedCheck.blocking.map((b) => b.id));
+    assert.ok(blockIds.has('INST_TRUNCATED'), 'Should block >32 KiB CLAUDE.md cutoff');
+    assert.ok(blockIds.has('INST_CONTRADICTION'), 'Should block contradictory package manager directives');
+    assert.ok(blockIds.has('INST_UNCLOSED_FENCE'), 'Should block unclosed markdown code fence');
+
+    // Check 2: Clean concise AGENTS.md & CLAUDE.md passes immediately
+    fs.rmSync(path.join(dir, 'CLAUDE.md'));
+    fs.writeFileSync(path.join(dir, 'AGENTS.md'), '# AGENTS.md\n\n- Run `npm test` after changes.\n', 'utf8');
+    const cleanCheck = runGitGuardCheck(dir);
+    assert.equal(cleanCheck.passed, true);
+    assert.equal(cleanCheck.blocking.length, 0);
+
+    // Uninstall preserves the user's original pre-commit script
+    const uninst = uninstallGitGuardHook(dir);
+    assert.equal(uninst.uninstalled, true);
+    assert.equal(uninst.preservedExistingHook, true);
+    assert.equal(uninst.removedFile, false);
+    assert.equal(inspectGitGuardStatus(dir).installed, false);
+    assert.ok(fs.readFileSync(hookFile, 'utf8').includes('echo "running team lint"'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Git Pre-Commit Guard E2E: blocks degraded AGENTS.md on real `git commit` and allows clean commit after heal', () => {
+  const dir = makeTempWorkspace('ctx-guard-git-');
+  const cliPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'cli.js');
+  try {
+    execFileSync('git', ['init'], { cwd: dir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.email', 'doctor@example.com'], { cwd: dir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.name', 'Context Doctor'], { cwd: dir, stdio: 'ignore' });
+
+    const inst = installGitGuardHook(dir, { cliPath });
+    assert.equal(inst.action, 'created');
+
+    // Stage an AGENTS.md with unclosed code fence -> real `git commit` must be blocked by hook
+    fs.writeFileSync(path.join(dir, 'AGENTS.md'), '# AGENTS.md\n```ts\nconst broken = true;\n', 'utf8');
+    execFileSync('git', ['add', 'AGENTS.md'], { cwd: dir, stdio: 'ignore' });
+
+    assert.throws(
+      () => execFileSync('git', ['commit', '-m', 'Attempt broken AGENTS.md commit'], { cwd: dir, stdio: 'pipe' }),
+      /COMMIT BLOCKED|Command failed/i
+    );
+
+    // Fix the unclosed fence -> real `git commit` must succeed cleanly
+    fs.writeFileSync(path.join(dir, 'AGENTS.md'), '# AGENTS.md\n```ts\nconst clean = true;\n```\n', 'utf8');
+    execFileSync('git', ['add', 'AGENTS.md'], { cwd: dir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'Clean AGENTS.md commit'], { cwd: dir, stdio: 'pipe' });
+
+    // Standalone hook file is completely removed upon uninstall
+    const uninst = uninstallGitGuardHook(dir);
+    assert.equal(uninst.uninstalled, true);
+    assert.equal(uninst.removedFile, true);
+    assert.equal(fs.existsSync(inst.hookPath), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

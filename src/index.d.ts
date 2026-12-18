@@ -41,3 +41,44 @@ export function startGuiDashboard(options?: { dir?: string; port?: number; openB
   close: () => Promise<void>;
 }>;
 export function startMcpServer(defaultWorkspaceDir?: string): void;
+
+export function runGitGuardCheck(
+  targetDir: string,
+  options?: { maxBytes?: number; strict?: boolean }
+): {
+  passed: boolean;
+  rootDir: string;
+  checkedFiles: Array<{ file: string; bytes: number; lines: number; tokens: number; utilizationPct: number }>;
+  maxBytes: number;
+  strict: boolean;
+  blocking: DiagnosticFinding[];
+  warnings: DiagnosticFinding[];
+  elapsedMs: number;
+};
+
+export function installGitGuardHook(
+  targetDir: string,
+  options?: { cliPath?: string | null; strict?: boolean }
+): {
+  installed: boolean;
+  action: 'created' | 'updated' | 'appended';
+  repoRoot: string;
+  hookPath: string;
+  strict: boolean;
+};
+
+export function uninstallGitGuardHook(targetDir: string): {
+  uninstalled: boolean;
+  reason?: string;
+  repoRoot: string;
+  hookPath: string;
+  removedFile: boolean;
+  preservedExistingHook?: boolean;
+};
+
+export function inspectGitGuardStatus(targetDir: string): {
+  isGitRepo: boolean;
+  installed: boolean;
+  repoRoot: string;
+  hookPath: string | null;
+};
