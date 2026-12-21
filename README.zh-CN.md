@@ -27,7 +27,7 @@
    - 后台残留十几个孤儿 MCP Server / 语言服务器（`tsserver`、`pyright`、`rust-analyzer`）/ 无头浏览器抢占内存；
    - 到 AI API 网关的网络延迟过高或抖动断流。
 
-**`agent-ctx-doctor`** 零外部运行时依赖（`v0.4.1`），同时支持 **Windows 原生置顶悬浮桌面版（`AI健康小医生.exe` + 右下角系统托盘常驻）** 与 **macOS 原生置顶悬浮桌面版（`AI健康小医生.app` + 顶部菜单栏常驻）**——平时极简显示不打扰，异常时脉冲告警按需展开；支持 **`<0.05s` Git 提交前防降智守卫钩子（`guard --install`，从源头拦截 `>32 KiB` 截断、自相矛盾规则与未闭合代码块入库）**、**Mac / Win 显卡 GPU 负载与显存、芯片实时温度（CPU / GPU / NVMe 闪存 °C）、SSD 固态硬盘 SMART 寿命与写放大折寿监测**、**Unity / Godot / Unreal 游戏大工程无损防爆（保留 `.unity` 与 `.meta` GUID 引用检索）**、**金丝雀探针真假降智鉴别**与**一键自愈满血恢复**（安装包可直接从 [GitHub Releases](https://github.com/shuaigeshangba/agent-ctx-doctor/releases) 下载）。
+**`agent-ctx-doctor`** 零外部运行时依赖（`v0.5.0`），同时支持 **Windows 原生置顶悬浮桌面版（`AI健康小医生.exe` + 右下角系统托盘常驻）** 与 **macOS 原生置顶悬浮桌面版（`AI健康小医生.app` + 顶部菜单栏常驻）**——平时极简显示不打扰，异常时脉冲告警按需展开；新增 **开发机满盘「大缓存刺客」只读透视雷达（`caches` / 悬浮窗一键扫描 Xcode、Unity、npm、大模型权重等 20+ 类缓存并定位到访达/资源管理器安全瘦身）与温度/内存迷你趋势折线**；同时支持 **`<0.05s` Git 提交前防降智守卫钩子（`guard --install`）**、**Mac / Win 显卡 GPU 负载与显存、芯片实时温度（CPU / GPU / NVMe 闪存 °C）、SSD 固态硬盘 SMART 寿命与写放大折寿监测**、**Unity / Godot / Unreal 游戏大工程无损防爆（保留 `.unity` 与 `.meta` GUID 引用检索）**与**一键自愈满血恢复**（安装包可直接从 [GitHub Releases](https://github.com/shuaigeshangba/agent-ctx-doctor/releases) 下载）。
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/shuaigeshangba/agent-ctx-doctor/main/docs/gui-preview.svg" alt="agent-ctx-doctor v0.2.0 可视化程序版界面" width="880" />
@@ -48,7 +48,10 @@ npx agent-ctx-doctor live --net
 # 4. 一键自愈解决降智：自动生成 .codexignore/.claudeignore、模块化拆分超长 AGENTS.md、生成满血交接锚点
 npx agent-ctx-doctor fix --init-agents
 
-# 5. 安装 <0.05 秒 Git pre-commit 提交前防降智守卫（拦截 >32 KiB 截断、自相矛盾指令与未闭合代码块；支持 --uninstall 一键无损卸载）
+# 5. 只读扫描本机 20+ 类大型开发/引擎/大模型缓存占用，释放 SSD 空间消除写放大折寿
+npx agent-ctx-doctor caches
+
+# 6. 安装 <0.05 秒 Git pre-commit 提交前防降智守卫（拦截 >32 KiB 截断、自相矛盾指令与未闭合代码块；支持 --uninstall 一键无损卸载）
 npx agent-ctx-doctor guard --install
 
 # 6. 运行“真假降智”金丝雀探针（离线死循环诊断 + 可选在线 API 多重约束推理实测）

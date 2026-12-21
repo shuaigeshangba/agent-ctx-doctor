@@ -128,7 +128,7 @@ namespace AgentCtxDoctor
             _trayIcon = new NotifyIcon
             {
                 Icon = BuildDynamicIcon(false),
-                Text = APP_TITLE_ZH + " (v0.4.1)",
+                Text = APP_TITLE_ZH + " (v0.5.0)",
                 ContextMenuStrip = menu,
                 Visible = true
             };

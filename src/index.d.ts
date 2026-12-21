@@ -82,3 +82,43 @@ export function inspectGitGuardStatus(targetDir: string): {
   repoRoot: string;
   hookPath: string | null;
 };
+
+export interface DeveloperCacheEntry {
+  id: string;
+  label: string;
+  labelZh: string;
+  category: string;
+  path: string;
+  displayPath: string;
+  sizeBytes: number;
+  sizeFormatted: string;
+  truncated: boolean;
+  safetyNote: string;
+  safetyNoteZh: string;
+}
+
+export function scanDeveloperCaches(options?: {
+  workspaceDir?: string;
+  homeDir?: string;
+  platform?: string;
+  minBytes?: number;
+  preferNativeDu?: boolean;
+  maxEntriesPerDir?: number;
+}): {
+  readOnly: boolean;
+  scannedTargets: number;
+  detectedCount: number;
+  totalReclaimableBytes: number;
+  totalReclaimableFormatted: string;
+  elapsedMs: number;
+  caches: DeveloperCacheEntry[];
+};
+
+export function revealCacheDirectory(
+  targetPath: string,
+  options?: { workspaceDir?: string; homeDir?: string; platform?: string; dryRun?: boolean }
+): {
+  revealed: boolean;
+  path: string;
+  displayPath: string;
+};

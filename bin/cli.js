@@ -2,6 +2,7 @@
 import path from 'node:path';
 import { analyzeAgentHealth } from '../src/analyzers/agent-health.js';
 import { analyzeHostHealth } from '../src/analyzers/host-health.js';
+import { scanDeveloperCaches } from '../src/analyzers/cache-radar.js';
 import { runLiveCanaryProbe } from '../src/analyzers/canary-probe.js';
 import {
   runFullAutoHeal,
@@ -89,6 +90,7 @@ ${ansi.bold('COMMANDS:')}
   ui         Launch local Visual GUI Application Dashboard in browser (100% offline 127.0.0.1 cockpit)
   live       Launch real-time dual-dimension terminal monitor (live CPU/RAM/Swap + Context Rot radar)
   fix        Auto-cure degradation: shield token hogs (.codexignore/.claudeignore), modularize >32KiB AGENTS.md, create handoff
+  caches     Read-only scan of heavy developer/engine/AI caches (Xcode, Unity, npm, HuggingFace, etc.) to stop SSD write amplification
   guard      Fast (<0.05s) Git pre-commit anti-rot guard (--install / --uninstall) blocking >32KiB cutoffs, contradictions & unclosed fences
   probe      Run anti-degradation Canary Sanity Probe (offline session loop check + optional live API reasoning check)
   handoff    Generate a compact ~1.2k-token CONTEXT_HANDOFF.md to restart a degraded session with zero amnesia
@@ -122,6 +124,34 @@ async function main() {
 
   if (command === 'mcp') {
     startMcpServer(flags.dir);
+    return;
+  }
+
+  if (command === 'caches' || command === 'cache') {
+    const report = scanDeveloperCaches({ workspaceDir: flags.dir });
+    if (flags.json) {
+      console.log(JSON.stringify(report, null, 2));
+      return;
+    }
+    console.log(`\n${ansi.bold(ansi.cyan('🧹 Developer Disk Cache Radar (100% Read-Only Scan)'))}`);
+    console.log(
+      `   Scanned ${report.scannedTargets} cache locations in ${report.elapsedMs}ms • Found ${ansi.bold(
+        ansi.yellow(report.totalReclaimableFormatted)
+      )} across ${report.detectedCount} directory/directories.\n`
+    );
+    if (report.caches.length === 0) {
+      console.log(ansi.green('   ✔ No large (>4 MiB) developer caches detected.'));
+    } else {
+      for (const c of report.caches.slice(0, 12)) {
+        console.log(
+          `   ${ansi.bold(ansi.yellow(c.sizeFormatted.padStart(10)))}  ${ansi.bold(c.label)} ${ansi.gray(`[${c.category}]`)}`
+        );
+        console.log(`               ${ansi.cyan(c.displayPath)} — ${ansi.gray(c.safetyNote)}`);
+      }
+      console.log(
+        `\n   ${ansi.gray('Tip: Freeing 30+ GiB on >90% full SSDs eliminates severe NAND write amplification and protects SSD lifespan.')}\n`
+      );
+    }
     return;
   }
 

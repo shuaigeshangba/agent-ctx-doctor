@@ -49,6 +49,13 @@ export {
 } from './analyzers/hardware-health.js';
 
 export {
+  buildCacheCatalog,
+  measureDirectoryBytes,
+  scanDeveloperCaches,
+  revealCacheDirectory,
+} from './analyzers/cache-radar.js';
+
+export {
   computeOverallHealth,
   renderDualReport,
 } from './ui/reporter.js';

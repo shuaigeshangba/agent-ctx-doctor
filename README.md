@@ -38,6 +38,7 @@ In real engineering workflows, perceived agent degradation comes from **two coup
 - **True Instantaneous CPU Load & Die Temperature (`°C`)**: Dual-point CPU time-slice sampling plus real Apple Silicon `IOHIDEventSystemClient` die temperatures (zero `sudo` required) and thermal throttling state.
 - **Live GPU Core, VRAM & Temperature Radar**: Monitors GPU core utilization %, active VRAM allocation, and GPU die temperature across Apple Silicon (`IOAccelerator` + `IOHIDEventSystemClient`), Windows (`nvidia-smi` for NVIDIA RTX/GTX + WMI `GPUPerformanceCounters` & ACPI thermal zones for AMD/Intel), and Linux.
 - **Accurate Memory, Swap & SSD Lifespan / Write-Amplification Index**: Parses native `vm_stat` + `sysctl vm.swapusage` on macOS, `Win32_PageFileUsage` on Windows, and `MemAvailable` on Linux; verifies SSD SMART health & NVMe wear (`Get-StorageReliabilityCounter` / `IOBlockStorageDriver`), measures NAND flash temperature + daily write volume (`GiB/day`), and alerts when heavy Swap + >90% full disk triggers destructive NAND write amplification.
+- **New in `v0.5.0` — Read-Only Developer Disk Cache Radar (`npx agent-ctx-doctor caches` / HUD `🧹 Disk Caches`)**: Safely measures 20+ notorious SSD space hogs across macOS, Windows, and Linux (`Xcode DerivedData`, Unity `Library/` & `Asset Store`, `npm`/`pnpm`/`pip`/`uv`, `HuggingFace`/`Ollama` weights, `Playwright` browsers, `Gradle`/`Cargo`) with 1-click guarded reveal in Finder / Explorer (never auto-deletes files) plus live Hardware & RAM SVG mini-sparklines.
 - **AI / MCP / LSP Process Footprint Radar & Safe Cleaner**: Tracks RAM/CPU across active `codex`, `claude`, `mcp`, `tsserver`, `pyright`, `rust-analyzer`, `OmniSharp`, and headless browsers with guarded `SIGTERM` cleanup.
 - **Optional AI Gateway Latency Check (`--net`)**: Measures live HTTPS handshake latency to OpenAI, Anthropic, and GitHub gateways.
 
@@ -72,13 +73,16 @@ npx agent-ctx-doctor live
 # 4. Auto-cure context bloat, modularize truncated AGENTS.md, and build clean session handoff
 npx agent-ctx-doctor fix --init-agents
 
-# 5. Install <0.05s Git pre-commit guard to block >32 KiB cutoffs, contradictions & unclosed fences
+# 5. Scan heavy developer/engine/AI caches in read-only mode to reclaim SSD headroom
+npx agent-ctx-doctor caches
+
+# 6. Install <0.05s Git pre-commit guard to block >32 KiB cutoffs, contradictions & unclosed fences
 npx agent-ctx-doctor guard --install
 
-# 6. Run anti-degradation Canary Sanity Probe
+# 7. Run anti-degradation Canary Sanity Probe
 npx agent-ctx-doctor probe
 
-# 7. Generate a fresh-session recovery snapshot whenever an agent starts looping
+# 8. Generate a fresh-session recovery snapshot whenever an agent starts looping
 npx agent-ctx-doctor handoff --note "Finish webhook retry tests"
 ```
 

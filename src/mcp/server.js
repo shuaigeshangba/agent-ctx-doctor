@@ -1,12 +1,13 @@
 import readline from 'node:readline';
 import { analyzeAgentHealth } from '../analyzers/agent-health.js';
 import { analyzeHostHealth } from '../analyzers/host-health.js';
+import { scanDeveloperCaches } from '../analyzers/cache-radar.js';
 import { runFullAutoHeal, generateCleanHandoff } from '../healers/auto-heal.js';
 import { computeOverallHealth } from '../ui/reporter.js';
 
 const SERVER_INFO = {
   name: 'agent-ctx-doctor',
-  version: '0.4.1',
+  version: '0.5.0',
 };
 
 const TOOLS = [
@@ -60,6 +61,20 @@ const TOOLS = [
         taskNote: {
           type: 'string',
           description: 'Brief note on the current task objective to carry into the fresh session.',
+        },
+      },
+    },
+  },
+  {
+    name: 'scan_disk_caches',
+    description:
+      'Perform a 100% read-only scan of heavy developer, game-engine, and AI caches (Xcode DerivedData, Unity caches, npm/pnpm/pip, HuggingFace/Ollama, Playwright) to help reclaim SSD space and relieve NAND write amplification.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspacePath: {
+          type: 'string',
+          description: 'Absolute path to workspace directory.',
         },
       },
     },
@@ -174,6 +189,18 @@ export async function handleRpcMethod(method, params, defaultWorkspaceDir = proc
             {
               type: 'text',
               text: JSON.stringify(handoff, null, 2),
+            },
+          ],
+        };
+      }
+
+      if (name === 'scan_disk_caches') {
+        const report = scanDeveloperCaches({ workspaceDir: rootDir });
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(report, null, 2),
             },
           ],
         };

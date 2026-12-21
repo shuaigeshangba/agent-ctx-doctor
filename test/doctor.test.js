@@ -22,6 +22,8 @@ import {
   parseWindowsSsdPsJson,
   runFullAutoHeal,
   runGitGuardCheck,
+  scanDeveloperCaches,
+  revealCacheDirectory,
   terminateAgentProcess,
   uninstallGitGuardHook,
   handleRpcMethod,
@@ -162,7 +164,7 @@ test('MCP Server: responds to initialize, tools/list, and tools/call check_dual_
   assert.equal(initRes.serverInfo.name, 'agent-ctx-doctor');
 
   const listRes = await handleRpcMethod('tools/list', {});
-  assert.equal(listRes.tools.length, 3);
+  assert.equal(listRes.tools.length, 4);
 
   const callRes = await handleRpcMethod('tools/call', {
     name: 'check_dual_health',
@@ -466,5 +468,98 @@ test('Git Pre-Commit Guard E2E: blocks degraded AGENTS.md on real `git commit` a
     assert.equal(fs.existsSync(inst.hookPath), false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Developer Disk Cache Radar: scans cross-platform caches in read-only mode and guards file-manager reveal against path traversal', async () => {
+  const wsDir = makeTempWorkspace('ctx-cache-ws-');
+  const fakeHome = makeTempWorkspace('ctx-cache-home-');
+  try {
+    // Seed mock Unity Library cache + mock Xcode DerivedData + mock HuggingFace weights
+    const unityLib = path.join(wsDir, 'Library');
+    const xcodeDerived = path.join(fakeHome, 'Library', 'Developer', 'Xcode', 'DerivedData');
+    const hfCache = path.join(fakeHome, '.cache', 'huggingface');
+    fs.mkdirSync(unityLib, { recursive: true });
+    fs.mkdirSync(xcodeDerived, { recursive: true });
+    fs.mkdirSync(hfCache, { recursive: true });
+
+    fs.writeFileSync(path.join(unityLib, 'ArtifactDB'), Buffer.alloc(48 * 1024, 1));
+    fs.writeFileSync(path.join(xcodeDerived, 'ModuleCache.bin'), Buffer.alloc(96 * 1024, 2));
+    fs.writeFileSync(path.join(hfCache, 'weights.safetensors'), Buffer.alloc(128 * 1024, 3));
+
+    const report = scanDeveloperCaches({
+      workspaceDir: wsDir,
+      homeDir: fakeHome,
+      platform: 'darwin',
+      minBytes: 1024,
+      preferNativeDu: false,
+    });
+
+    assert.equal(report.readOnly, true);
+    assert.equal(report.detectedCount, 3);
+    assert.equal(report.totalReclaimableBytes, (48 + 96 + 128) * 1024);
+    assert.equal(report.caches[0].id, 'huggingface-cache');
+    assert.equal(report.caches[1].id, 'xcode-derived-data');
+    assert.equal(report.caches[2].id, 'ws-unity-library');
+    assert.ok(report.caches[1].displayPath.startsWith('~'));
+
+    // Guarded reveal allows verified cache directory in dryRun mode
+    const revOk = revealCacheDirectory(xcodeDerived, {
+      workspaceDir: wsDir,
+      homeDir: fakeHome,
+      platform: 'darwin',
+      dryRun: true,
+    });
+    assert.equal(revOk.revealed, true);
+
+    // Guarded reveal strictly blocks arbitrary path outside cache catalog
+    assert.throws(
+      () =>
+        revealCacheDirectory(fakeHome, {
+          workspaceDir: wsDir,
+          homeDir: fakeHome,
+          platform: 'darwin',
+          dryRun: true,
+        }),
+      /outside verified developer cache catalog/i
+    );
+
+    // Dashboard /api/caches & /api/reveal-cache + MCP scan_disk_caches integration
+    const controller = createDashboardController({ dir: wsDir, homeDir: fakeHome });
+    const dispatch = async (method, url, bodyObj) => {
+      const payload = bodyObj ? JSON.stringify(bodyObj) : '';
+      const req = Readable.from(payload ? [Buffer.from(payload)] : []);
+      req.method = method;
+      req.url = url;
+      req.headers = { host: '127.0.0.1:4789', 'x-doctor-token': controller.csrfToken };
+      let status = 200;
+      let text = '';
+      await controller.handleRequest(req, {
+        writeHead(c) {
+          status = c;
+        },
+        end(ch = '') {
+          text += ch;
+        },
+      });
+      return { status, json: JSON.parse(text) };
+    };
+
+    const apiCaches = await dispatch('POST', '/api/caches', { minBytes: 1024 });
+    assert.equal(apiCaches.status, 200);
+    assert.ok(apiCaches.json.totalReclaimableBytes >= 48 * 1024);
+
+    const apiBlocked = await dispatch('POST', '/api/reveal-cache', { path: fakeHome, dryRun: true });
+    assert.equal(apiBlocked.status, 500);
+    assert.match(apiBlocked.json.error, /outside verified developer cache catalog/i);
+
+    const mcpTools = await handleRpcMethod('tools/list', {}, wsDir);
+    assert.ok(mcpTools.tools.some((t) => t.name === 'scan_disk_caches'));
+    const mcpCall = await handleRpcMethod('tools/call', { name: 'scan_disk_caches', arguments: { workspacePath: wsDir } }, wsDir);
+    const mcpParsed = JSON.parse(mcpCall.content[0].text);
+    assert.equal(mcpParsed.readOnly, true);
+  } finally {
+    fs.rmSync(wsDir, { recursive: true, force: true });
+    fs.rmSync(fakeHome, { recursive: true, force: true });
   }
 });

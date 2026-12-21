@@ -6,6 +6,7 @@ import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { analyzeAgentHealth } from '../analyzers/agent-health.js';
 import { analyzeHostHealth, terminateAgentProcess } from '../analyzers/host-health.js';
+import { scanDeveloperCaches, revealCacheDirectory } from '../analyzers/cache-radar.js';
 import { runLiveCanaryProbe } from '../analyzers/canary-probe.js';
 import { runFullAutoHeal, generateCleanHandoff } from '../healers/auto-heal.js';
 import { computeOverallHealth } from './reporter.js';
@@ -13,8 +14,9 @@ import { computeOverallHealth } from './reporter.js';
 /**
  * Create the request handler & state controller for the local Visual GUI Dashboard.
  */
-export function createDashboardController({ dir = process.cwd() } = {}) {
+export function createDashboardController({ dir = process.cwd(), homeDir = os.homedir() } = {}) {
   let activeDir = path.resolve(dir);
+  const resolvedHomeDir = path.resolve(homeDir);
   const csrfToken = crypto.randomBytes(24).toString('hex');
   const nativeBridgeState = {
     pinned: true,
@@ -150,6 +152,26 @@ export function createDashboardController({ dir = process.cwd() } = {}) {
           const result = terminateAgentProcess(body.pid);
           const snapshot = await buildSnapshot(false);
           sendJson(res, 200, { result, snapshot });
+          return;
+        }
+
+        if (pathname === '/api/caches') {
+          const report = scanDeveloperCaches({
+            workspaceDir: activeDir,
+            homeDir: resolvedHomeDir,
+            minBytes: typeof body.minBytes === 'number' ? body.minBytes : 4 * 1024 * 1024,
+          });
+          sendJson(res, 200, report);
+          return;
+        }
+
+        if (pathname === '/api/reveal-cache') {
+          const revealed = revealCacheDirectory(body.path, {
+            workspaceDir: activeDir,
+            homeDir: resolvedHomeDir,
+            dryRun: Boolean(body.dryRun),
+          });
+          sendJson(res, 200, revealed);
           return;
         }
 
@@ -868,6 +890,21 @@ function renderDashboardHtml(csrfToken) {
   table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 6px; }
   th, td { text-align: left; padding: 5px 4px; border-bottom: 1px solid rgba(255,255,255,0.05); }
   th { color: var(--muted); font-weight: 500; }
+  .spark-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 5px 8px; margin-bottom: 7px; border-radius: 8px;
+    background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148,163,184,0.1);
+    font-size: 11px; color: var(--muted); gap: 8px;
+  }
+  .cache-card {
+    display: none; margin-top: 10px; padding: 11px 12px; border-radius: 12px;
+    background: var(--surface-2); border: 1px solid var(--border-highlight);
+  }
+  .cache-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 11.5px;
+  }
+  .cache-item:last-child { border-bottom: none; }
 </style>
 </head>
 <body>
@@ -957,6 +994,7 @@ function renderDashboardHtml(csrfToken) {
       <div class="action-row">
         <button class="btn btn-heal" onclick="runAutoHeal()">✨ <span id="t-heal">一键自愈工程</span></button>
         <button class="btn" onclick="runHandoff()">📋 <span id="t-handoff">生成满血重启指令</span></button>
+        <button class="btn" onclick="runCacheScan(false)">🧹 <span id="t-caches">揪出大缓存</span></button>
         <button class="btn" onclick="toggleFolderModal()">🗂 <span id="t-browse">列表选目录</span></button>
         <button class="btn" onclick="refreshStatus(true)">🌐 <span id="t-net">API 测速</span></button>
         <button class="btn" onclick="toggleExpand()" style="margin-left:auto">▴ <span id="t-collapse">收起极简</span></button>
@@ -983,12 +1021,22 @@ function renderDashboardHtml(csrfToken) {
       <div class="detail-cols">
         <div class="d-card">
           <h3><span id="t-hw-card">硬件寿命与显卡/温度深层指标</span><span id="hw-up" style="color:var(--muted);font-weight:500"></span></h3>
+          <div id="hw-sparklines"></div>
           <div id="hw-details"></div>
         </div>
         <div class="d-card">
           <h3><span id="t-ai-card">AI 上下文与后台进程明细</span><span id="ai-shields" style="color:var(--muted);font-weight:500"></span></h3>
           <div id="ai-details"></div>
         </div>
+      </div>
+
+      <!-- Read-Only Developer Disk Cache Radar (v0.5.0) -->
+      <div class="cache-card" id="cache-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <strong style="font-size:12.5px;color:var(--cyan)" id="cache-head">🧹 开发缓存空间透视（只读安全扫描 · 绝不自动删文件）</strong>
+          <button class="btn" style="padding:2px 8px;font-size:11px" onclick="document.getElementById('cache-card').style.display='none'">✕</button>
+        </div>
+        <div id="cache-list"></div>
       </div>
     </div>
   </div>
@@ -1003,7 +1051,10 @@ function renderDashboardHtml(csrfToken) {
   let expanded = false;
   let pinned = true;
   let lastSnapshot = null;
+  let lastCaches = null;
   let currentBrowseDir = '';
+  const historyCpuTemp = [];
+  const historyMemPct = [];
 
   if (IS_NATIVE) {
     document.body.classList.add('is-native');
@@ -1056,6 +1107,7 @@ function renderDashboardHtml(csrfToken) {
       ctx: 'AI 信噪比',
       heal: '一键自愈工程',
       handoff: '复制满血交接指令',
+      caches: '揪出大缓存',
       browse: '列表选目录',
       net: 'API 测速',
       collapse: '收起极简',
@@ -1086,6 +1138,7 @@ function renderDashboardHtml(csrfToken) {
       ctx: 'Context SNR',
       heal: 'One-Click Heal',
       handoff: 'Copy Handoff Prompt',
+      caches: 'Disk Caches',
       browse: 'Folder List',
       net: 'Ping APIs',
       collapse: 'Compact View',
@@ -1120,6 +1173,9 @@ function renderDashboardHtml(csrfToken) {
     document.body.classList.toggle('expanded', expanded);
     applyLang();
     syncNativeWindowSize();
+    if (expanded && !lastCaches && lastSnapshot && lastSnapshot.host && lastSnapshot.host.disk && lastSnapshot.host.disk.usedPct >= 88) {
+      runCacheScan(true);
+    }
   }
 
   function syncNativeWindowSize() {
@@ -1146,6 +1202,7 @@ function renderDashboardHtml(csrfToken) {
     document.getElementById('t-ctx').textContent = t.ctx;
     document.getElementById('t-heal').textContent = t.heal;
     document.getElementById('t-handoff').textContent = t.handoff;
+    document.getElementById('t-caches').textContent = t.caches;
     document.getElementById('t-browse').textContent = t.browse;
     document.getElementById('t-net').textContent = t.net;
     document.getElementById('t-collapse').textContent = t.collapse;
@@ -1358,6 +1415,22 @@ function renderDashboardHtml(csrfToken) {
     }
 
     document.getElementById('hw-up').textContent = 'up ' + host.uptimeHours + 'h';
+    const sampleValA = typeof host.cpu.tempC === 'number' ? host.cpu.tempC : host.cpu.activePct;
+    historyCpuTemp.push(sampleValA);
+    if (historyCpuTemp.length > 28) historyCpuTemp.shift();
+    historyMemPct.push(host.memory.pressurePct || 0);
+    if (historyMemPct.length > 28) historyMemPct.shift();
+
+    if (historyCpuTemp.length >= 2) {
+      const lblA = typeof host.cpu.tempC === 'number' ? (lang === 'zh' ? '温度趋势' : 'Temp Trend') : (lang === 'zh' ? 'CPU 趋势' : 'CPU Trend');
+      const lblB = lang === 'zh' ? '内存趋势' : 'RAM Trend';
+      document.getElementById('hw-sparklines').innerHTML =
+        '<div class="spark-row">' +
+          '<span>' + lblA + ' ' + renderSparkSvg(historyCpuTemp, 100, '#38bdf8') + '</span>' +
+          '<span>' + lblB + ' ' + renderSparkSvg(historyMemPct, 100, '#10b981') + '</span>' +
+        '</div>';
+    }
+
     const hwRows = [
       ['CPU', host.cpu.model + ' (' + host.cpu.cores + 'c) · ' + (host.cpu.tempC ? host.cpu.tempC + '°C' : host.cpu.thermalState || 'Nominal')],
       ['GPU', gpu.model + ' · ' + gpu.utilizationPct + '%' + (gpu.tempC ? ' · ' + gpu.tempC + '°C' : '')],
@@ -1492,6 +1565,65 @@ function renderDashboardHtml(csrfToken) {
       lastSnapshot = res.snapshot;
       renderSnapshot(res.snapshot);
       showToast('✔ Freed ' + fmtBytes(res.result.freedRssBytes), false);
+    } catch (e) {
+      showToast(e.message, true);
+    }
+  }
+
+  function renderSparkSvg(arr, maxVal, colorHex) {
+    if (!arr || arr.length < 2) return '';
+    const w = 88;
+    const h = 20;
+    const cap = Math.max(1, maxVal);
+    const pts = arr.map((v, idx) => {
+      const x = ((idx / (arr.length - 1)) * w).toFixed(1);
+      const ratio = Math.max(0, Math.min(1, v / cap));
+      const y = (h - 2 - ratio * (h - 4)).toFixed(1);
+      return x + ',' + y;
+    }).join(' ');
+    return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" style="vertical-align:middle;margin-left:4px">' +
+      '<polyline fill="none" stroke="' + colorHex + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="' + pts + '" /></svg>';
+  }
+
+  async function runCacheScan(silent) {
+    const card = document.getElementById('cache-card');
+    const listEl = document.getElementById('cache-list');
+    card.style.display = 'block';
+    if (!silent) {
+      listEl.innerHTML = '<div style="font-size:11.5px;color:var(--muted)">' + (lang === 'zh' ? '正在只读扫描本机开发缓存体积...' : 'Scanning developer cache sizes (read-only)...') + '</div>';
+    }
+    try {
+      const data = await apiPost('/api/caches', {});
+      lastCaches = data;
+      document.getElementById('cache-head').textContent = lang === 'zh'
+        ? ('🧹 发现可按需释放开发缓存：' + data.totalReclaimableFormatted + '（只读透视 · 点右侧在访达/资源管理器打开）')
+        : ('🧹 Reclaimable Dev Caches: ' + data.totalReclaimableFormatted + ' (Read-Only · Click Reveal)');
+      if (!data.caches || data.caches.length === 0) {
+        listEl.innerHTML = '<div style="font-size:11.5px;color:var(--green-bright)">' + (lang === 'zh' ? '✔ 未发现超过 4MB 的大型开发缓存堆积。' : '✔ No large developer caches detected.') + '</div>';
+        return;
+      }
+      const revealWord = lang === 'zh' ? '📂 定位' : '📂 Reveal';
+      listEl.innerHTML = data.caches.slice(0, 8).map((c) => {
+        const qp = JSON.stringify(c.path).replace(/"/g, '&quot;');
+        const title = lang === 'zh' ? c.labelZh : c.label;
+        const note = lang === 'zh' ? c.safetyNoteZh : c.safetyNote;
+        return '<div class="cache-item">' +
+          '<div style="min-width:0;flex:1">' +
+            '<div><strong style="color:#fde68a">' + esc(c.sizeFormatted) + '</strong> · <strong>' + esc(title) + '</strong> <span style="color:var(--muted);font-size:10.5px">(' + esc(c.displayPath) + ')</span></div>' +
+            '<div style="color:var(--muted);font-size:10.5px;margin-top:2px">' + esc(note) + '</div>' +
+          '</div>' +
+          '<button class="btn" style="padding:4px 9px;flex-shrink:0" onclick="revealCache(' + qp + ')">' + revealWord + '</button>' +
+        '</div>';
+      }).join('');
+    } catch (e) {
+      if (!silent) showToast(e.message, true);
+    }
+  }
+
+  async function revealCache(targetPath) {
+    try {
+      await apiPost('/api/reveal-cache', { path: targetPath });
+      showToast(lang === 'zh' ? '📂 已在系统文件管理器中为你定位打开该缓存目录' : '📂 Opened in file manager', false);
     } catch (e) {
       showToast(e.message, true);
     }
