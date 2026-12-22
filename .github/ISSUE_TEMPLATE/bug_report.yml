@@ -1,0 +1,28 @@
+name: Bug Report
+description: Report a bug in CLI diagnostics, MCP server, or macOS/Windows floating HUD
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the unexpected behavior and what you expected instead.
+      placeholder: "Example: Running `npx agent-ctx-doctor check` in a monorepo miscounted..."
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment (OS, Node.js & Package Version)
+      placeholder: "macOS 15.2 arm64 / Windows 11 24H2, Node v22.12.0, agent-ctx-doctor 0.5.1"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce or Redacted Output
+      description: Paste reproduction commands or output from `npx agent-ctx-doctor check --markdown` (paths under home are automatically redacted to `~`).
+      render: markdown
+    validations:
+      required: false

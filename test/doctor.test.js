@@ -20,6 +20,7 @@ import {
   parseNvidiaSmiLine,
   parseWindowsGpuPsJson,
   parseWindowsSsdPsJson,
+  renderMarkdownReport,
   runFullAutoHeal,
   runGitGuardCheck,
   scanDeveloperCaches,
@@ -560,6 +561,48 @@ test('Developer Disk Cache Radar: scans cross-platform caches in read-only mode 
     assert.equal(mcpParsed.readOnly, true);
   } finally {
     fs.rmSync(wsDir, { recursive: true, force: true });
+    fs.rmSync(fakeHome, { recursive: true, force: true });
+  }
+});
+
+test('Privacy-Redacted Markdown Report & CLI --version: redacts home paths to ~, serves /api/report.md, and prints package version', async () => {
+  const fakeHome = makeTempWorkspace('ctx-md-home-');
+  const wsDir = path.join(fakeHome, 'private-projects', 'demo-service');
+  fs.mkdirSync(wsDir, { recursive: true });
+  fs.writeFileSync(path.join(wsDir, 'AGENTS.md'), '# AGENTS.md\n- Run `npm test`\n', 'utf8');
+  const cliPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'cli.js');
+
+  try {
+    const verOut = execFileSync(process.execPath, [cliPath, '--version'], { encoding: 'utf8' }).trim();
+    assert.equal(verOut, '0.5.1');
+
+    const agent = analyzeAgentHealth(wsDir);
+    const host = await analyzeHostHealth(wsDir, { checkNetwork: false, cpuSampleMs: 40 });
+    const md = renderMarkdownReport(wsDir, agent, host, { homeDir: fakeHome });
+
+    assert.ok(md.includes('## agent-ctx-doctor Diagnostic Summary'));
+    assert.ok(md.includes('`~'), 'Workspace path inside fakeHome must be redacted to ~');
+    assert.equal(md.includes(fakeHome), false, 'Raw home directory path must never leak in Markdown report');
+
+    const controller = createDashboardController({ dir: wsDir, homeDir: fakeHome });
+    const req = Readable.from([]);
+    req.method = 'GET';
+    req.url = '/api/report.md';
+    req.headers = { host: '127.0.0.1:4789' };
+    let status = 200;
+    let bodyText = '';
+    await controller.handleRequest(req, {
+      writeHead(c) {
+        status = c;
+      },
+      end(ch = '') {
+        bodyText += ch;
+      },
+    });
+    assert.equal(status, 200);
+    assert.ok(bodyText.includes('## agent-ctx-doctor Diagnostic Summary'));
+    assert.equal(bodyText.includes(fakeHome), false);
+  } finally {
     fs.rmSync(fakeHome, { recursive: true, force: true });
   }
 });

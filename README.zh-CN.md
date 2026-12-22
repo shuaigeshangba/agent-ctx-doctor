@@ -9,7 +9,7 @@
 
 > **面向 AI 编程助手（`Codex CLI`、`Claude Code`、`Cursor`、`Gemini CLI`）与本地宿主机的「双维度实时健康监控 + 防降智检测与一键自愈」开源工具包。**
 
-[English](./README.md) | [简体中文](./README.zh-CN.md)
+[English](./README.md) | [简体中文](./README.zh-CN.md) | [版本日志](./CHANGELOG.md) | [安全说明](./SECURITY.md)
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/shuaigeshangba/agent-ctx-doctor/main/docs/terminal-preview.svg" alt="agent-ctx-doctor 双维度体检终端示意图" width="880" />
@@ -27,7 +27,7 @@
    - 后台残留十几个孤儿 MCP Server / 语言服务器（`tsserver`、`pyright`、`rust-analyzer`）/ 无头浏览器抢占内存；
    - 到 AI API 网关的网络延迟过高或抖动断流。
 
-**`agent-ctx-doctor`** 零外部运行时依赖（`v0.5.0`），同时支持 **Windows 原生置顶悬浮桌面版（`AI健康小医生.exe` + 右下角系统托盘常驻）** 与 **macOS 原生置顶悬浮桌面版（`AI健康小医生.app` + 顶部菜单栏常驻）**——平时极简显示不打扰，异常时脉冲告警按需展开；新增 **开发机满盘「大缓存刺客」只读透视雷达（`caches` / 悬浮窗一键扫描 Xcode、Unity、npm、大模型权重等 20+ 类缓存并定位到访达/资源管理器安全瘦身）与温度/内存迷你趋势折线**；同时支持 **`<0.05s` Git 提交前防降智守卫钩子（`guard --install`）**、**Mac / Win 显卡 GPU 负载与显存、芯片实时温度（CPU / GPU / NVMe 闪存 °C）、SSD 固态硬盘 SMART 寿命与写放大折寿监测**、**Unity / Godot / Unreal 游戏大工程无损防爆（保留 `.unity` 与 `.meta` GUID 引用检索）**与**一键自愈满血恢复**（安装包可直接从 [GitHub Releases](https://github.com/shuaigeshangba/agent-ctx-doctor/releases) 下载）。
+**`agent-ctx-doctor`** 零外部运行时依赖（`v0.5.1`），同时支持 **Windows 原生置顶悬浮桌面版（`AI健康小医生.exe` + 右下角系统托盘常驻）** 与 **macOS 原生置顶悬浮桌面版（`AI健康小医生.app` + 顶部菜单栏常驻）**——平时极简显示不打扰，异常时脉冲告警按需展开；新增 **开发机满盘「大缓存刺客」只读透视雷达（`caches` / 悬浮窗一键扫描 Xcode、Unity、npm、大模型权重等 20+ 类缓存并定位到访达/资源管理器安全瘦身）与温度/内存迷你趋势折线**；同时支持 **`<0.05s` Git 提交前防降智守卫钩子（`guard --install`）**、**Mac / Win 显卡 GPU 负载与显存、芯片实时温度（CPU / GPU / NVMe 闪存 °C）、SSD 固态硬盘 SMART 寿命与写放大折寿监测**、**Unity / Godot / Unreal 游戏大工程无损防爆（保留 `.unity` 与 `.meta` GUID 引用检索）**与**一键自愈满血恢复**（安装包可直接从 [GitHub Releases](https://github.com/shuaigeshangba/agent-ctx-doctor/releases) 下载）。
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/shuaigeshangba/agent-ctx-doctor/main/docs/gui-preview.svg" alt="agent-ctx-doctor v0.2.0 可视化程序版界面" width="880" />
@@ -59,6 +59,9 @@ npx agent-ctx-doctor probe
 
 # 7. 当长会话开始胡言乱语时，3 秒浓缩 ~1200 Token 干净工程状态到 CONTEXT_HANDOFF.md 开新会话满血继续
 npx agent-ctx-doctor handoff --note "继续完成登录态刷新单测"
+
+# 8. 导出自动脱敏个人目录路径（~）的 Markdown 体检摘要（适合接入 GitHub Actions Step Summary 或提单）
+npx agent-ctx-doctor check --markdown
 ```
 
 ## 内置 MCP Server 接入

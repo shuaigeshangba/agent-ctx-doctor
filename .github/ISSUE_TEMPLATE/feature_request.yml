@@ -1,0 +1,30 @@
+name: Feature or Rule Proposal
+description: Suggest a new context-degradation check, stack ignore preset, or hardware metric
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Component Area
+      options:
+        - Instruction & Context Bloat Rules (AGENTS.md / CLAUDE.md / .codexignore)
+        - Host Hardware, GPU, Thermal & SSD Lifespan Telemetry
+        - Floating HUD (macOS .app / Windows .exe / Web UI)
+        - MCP Server / Git Pre-Commit Guard / CLI Output
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Workflow Context
+      description: What real coding workflow or degradation issue would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Behavior
+      description: How should the check, flag, or UI work? (Note that runtime dependencies must remain zero.)
+    validations:
+      required: true

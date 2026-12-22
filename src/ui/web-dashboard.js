@@ -9,7 +9,7 @@ import { analyzeHostHealth, terminateAgentProcess } from '../analyzers/host-heal
 import { scanDeveloperCaches, revealCacheDirectory } from '../analyzers/cache-radar.js';
 import { runLiveCanaryProbe } from '../analyzers/canary-probe.js';
 import { runFullAutoHeal, generateCleanHandoff } from '../healers/auto-heal.js';
-import { computeOverallHealth } from './reporter.js';
+import { computeOverallHealth, renderMarkdownReport } from './reporter.js';
 
 /**
  * Create the request handler & state controller for the local Visual GUI Dashboard.
@@ -75,6 +75,17 @@ export function createDashboardController({ dir = process.cwd(), homeDir = os.ho
 
       if (req.method === 'GET' && pathname === '/api/native-bridge') {
         sendJson(res, 200, nativeBridgeState);
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/report.md') {
+        const data = await buildSnapshot(false);
+        const md = renderMarkdownReport(activeDir, data.agent, data.host, { homeDir: resolvedHomeDir });
+        res.writeHead(200, {
+          'Content-Type': 'text/markdown; charset=utf-8',
+          'Cache-Control': 'no-store',
+        });
+        res.end(md);
         return;
       }
 
@@ -995,6 +1006,7 @@ function renderDashboardHtml(csrfToken) {
         <button class="btn btn-heal" onclick="runAutoHeal()">✨ <span id="t-heal">一键自愈工程</span></button>
         <button class="btn" onclick="runHandoff()">📋 <span id="t-handoff">生成满血重启指令</span></button>
         <button class="btn" onclick="runCacheScan(false)">🧹 <span id="t-caches">揪出大缓存</span></button>
+        <button class="btn" onclick="copyMarkdownReport()">📄 <span id="t-report">复制诊断报告</span></button>
         <button class="btn" onclick="toggleFolderModal()">🗂 <span id="t-browse">列表选目录</span></button>
         <button class="btn" onclick="refreshStatus(true)">🌐 <span id="t-net">API 测速</span></button>
         <button class="btn" onclick="toggleExpand()" style="margin-left:auto">▴ <span id="t-collapse">收起极简</span></button>
@@ -1108,6 +1120,7 @@ function renderDashboardHtml(csrfToken) {
       heal: '一键自愈工程',
       handoff: '复制满血交接指令',
       caches: '揪出大缓存',
+      report: '复制诊断报告',
       browse: '列表选目录',
       net: 'API 测速',
       collapse: '收起极简',
@@ -1139,6 +1152,7 @@ function renderDashboardHtml(csrfToken) {
       heal: 'One-Click Heal',
       handoff: 'Copy Handoff Prompt',
       caches: 'Disk Caches',
+      report: 'Copy Report',
       browse: 'Folder List',
       net: 'Ping APIs',
       collapse: 'Compact View',
@@ -1203,6 +1217,7 @@ function renderDashboardHtml(csrfToken) {
     document.getElementById('t-heal').textContent = t.heal;
     document.getElementById('t-handoff').textContent = t.handoff;
     document.getElementById('t-caches').textContent = t.caches;
+    document.getElementById('t-report').textContent = t.report;
     document.getElementById('t-browse').textContent = t.browse;
     document.getElementById('t-net').textContent = t.net;
     document.getElementById('t-collapse').textContent = t.collapse;
@@ -1624,6 +1639,19 @@ function renderDashboardHtml(csrfToken) {
     try {
       await apiPost('/api/reveal-cache', { path: targetPath });
       showToast(lang === 'zh' ? '📂 已在系统文件管理器中为你定位打开该缓存目录' : '📂 Opened in file manager', false);
+    } catch (e) {
+      showToast(e.message, true);
+    }
+  }
+
+  async function copyMarkdownReport() {
+    try {
+      const res = await fetch('/api/report.md');
+      const md = await res.text();
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(md).catch(() => {});
+      }
+      showToast(lang === 'zh' ? '📄 已复制隐私脱敏 Markdown 诊断报告到剪贴板！' : '📄 Copied redacted Markdown report!', false);
     } catch (e) {
       showToast(e.message, true);
     }

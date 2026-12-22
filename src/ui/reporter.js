@@ -1,3 +1,5 @@
+import os from 'node:os';
+import path from 'node:path';
 import {
   ansi,
   formatBytes,
@@ -174,4 +176,82 @@ function formatRiskBadge(level) {
     default:
       return ansi.green(ansi.bold('LOW (Sharp & Clean)'));
   }
+}
+
+function redactHomePath(targetPath, homeDir = os.homedir()) {
+  if (!targetPath) return '';
+  const resolvedTarget = path.resolve(String(targetPath));
+  const resolvedHome = path.resolve(String(homeDir));
+  if (resolvedTarget === resolvedHome) return '~';
+  if (resolvedTarget.startsWith(resolvedHome + path.sep)) {
+    return '~' + resolvedTarget.slice(resolvedHome.length);
+  }
+  return resolvedTarget;
+}
+
+/**
+ * Render a privacy-redacted GitHub-Flavored Markdown diagnostic summary suitable for CI step summaries, PRs, and issue reports.
+ */
+export function renderMarkdownReport(rootDir, agent, host, { homeDir = os.homedir() } = {}) {
+  const summary = computeOverallHealth(agent, host);
+  const safeWorkspace = redactHomePath(rootDir, homeDir);
+  const lines = [];
+
+  lines.push('## agent-ctx-doctor Diagnostic Summary');
+  lines.push('');
+  lines.push(`- **Workspace**: \`${safeWorkspace}\``);
+  lines.push(`- **Overall Health Score**: **${summary.overallScore} / 100** (Risk: \`${summary.degradationRisk}\`)`);
+  lines.push(`- **Generated At**: \`${summary.timestamp}\``);
+  lines.push('');
+  lines.push('| Metric | Value | Status |');
+  lines.push('| :--- | :--- | :--- |');
+  lines.push(
+    `| Agent Context Score | **${agent.score} / 100** | SNR ${agent.bloat.snrPct}% (.codexignore: ${agent.bloat.hasCodexIgnore ? 'yes' : 'no'}, .claudeignore: ${agent.bloat.hasClaudeIgnore ? 'yes' : 'no'}) |`
+  );
+
+  if (agent.instructions.files.length > 0) {
+    for (const inst of agent.instructions.files) {
+      const status = inst.truncationLine
+        ? `TRUNCATED at line ${inst.truncationLine}`
+        : `${inst.utilizationPct}% of 32 KiB limit`;
+      lines.push(`| Instruction \`${inst.file}\` | ${formatBytes(inst.bytes)} | ${status} |`);
+    }
+  } else {
+    lines.push('| Instruction Files | None detected | Run `npx agent-ctx-doctor fix --init-agents` |');
+  }
+
+  lines.push(
+    `| Host Hardware Score | **${host.score} / 100** | ${host.platform}, up ${host.uptimeHours}h, ${host.cpu.cores} CPU cores |`
+  );
+  lines.push(
+    `| CPU & Thermals | ${host.cpu.activePct}% active | ${host.cpu.tempC ? `${host.cpu.tempC} C` : host.cpu.thermalState || 'Nominal'} |`
+  );
+  if (host.gpu) {
+    lines.push(
+      `| GPU | ${host.gpu.utilizationPct}% active | ${host.gpu.model}${host.gpu.tempC ? ` (${host.gpu.tempC} C)` : ''} |`
+    );
+  }
+  lines.push(
+    `| Memory & Swap | ${host.memory.pressurePct}% used (${formatBytes(host.memory.availableBytes)} free) | Swap ${formatBytes(host.memory.swapUsedBytes)} |`
+  );
+  if (host.disk.totalBytes > 0) {
+    lines.push(
+      `| Disk & SSD Health | ${host.disk.usedPct}% used (${formatBytes(host.disk.freeBytes)} free) | SSD Score ${host.ssd ? `${host.ssd.healthScore}/100 (${host.ssd.smartStatus})` : 'N/A'} |`
+    );
+  }
+
+  const allFindings = [...agent.findings, ...host.findings];
+  lines.push('');
+  lines.push(`### Findings (${allFindings.length})`);
+  lines.push('');
+  if (allFindings.length === 0) {
+    lines.push('No context truncation, high-noise files, or host bottlenecks detected.');
+  } else {
+    for (const f of allFindings) {
+      lines.push(`- **[${f.severity.toUpperCase()}]** ${f.title} (${f.detail})`);
+    }
+  }
+  lines.push('');
+
+  return lines.join('\n');
 }

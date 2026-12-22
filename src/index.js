@@ -58,6 +58,7 @@ export {
 export {
   computeOverallHealth,
   renderDualReport,
+  renderMarkdownReport,
 } from './ui/reporter.js';
 
 export {

@@ -11,7 +11,7 @@
 
 > **Dual-Dimension Real-Time Health Monitor, Anti-Degradation ("Context-Rot") Detector & Auto-Healer for AI Coding Agents (`Codex CLI`, `Claude Code`, `Cursor`, `Gemini CLI`) and Host Machines.**
 
-[English](./README.md) | [简体中文](./README.zh-CN.md) | [Contributing](./CONTRIBUTING.md) | [MIT License](./LICENSE)
+[English](./README.md) | [简体中文](./README.zh-CN.md) | [Changelog](./CHANGELOG.md) | [Security](./SECURITY.md) | [Contributing](./CONTRIBUTING.md) | [MIT License](./LICENSE)
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/shuaigeshangba/agent-ctx-doctor/main/docs/terminal-preview.svg" alt="agent-ctx-doctor dual-dimension diagnostic output" width="880" />
@@ -84,6 +84,9 @@ npx agent-ctx-doctor probe
 
 # 8. Generate a fresh-session recovery snapshot whenever an agent starts looping
 npx agent-ctx-doctor handoff --note "Finish webhook retry tests"
+
+# 9. Export a privacy-redacted Markdown diagnostic summary (ideal for CI $GITHUB_STEP_SUMMARY or PRs)
+npx agent-ctx-doctor check --markdown
 ```
 
 ## MCP Server Configuration

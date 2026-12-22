@@ -1,5 +1,7 @@
 #!/usr/bin/env node
+import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { analyzeAgentHealth } from '../src/analyzers/agent-health.js';
 import { analyzeHostHealth } from '../src/analyzers/host-health.js';
 import { scanDeveloperCaches } from '../src/analyzers/cache-radar.js';
@@ -17,6 +19,7 @@ import {
 import {
   computeOverallHealth,
   renderDualReport,
+  renderMarkdownReport,
 } from '../src/ui/reporter.js';
 import { startGuiDashboard } from '../src/ui/web-dashboard.js';
 import { startMcpServer } from '../src/mcp/server.js';
@@ -43,6 +46,9 @@ function parseArgs(argv) {
     status: false,
     strict: false,
     maxKb: 32,
+    markdown: false,
+    reportFile: null,
+    version: false,
     help: false,
   };
 
@@ -55,7 +61,10 @@ function parseArgs(argv) {
   for (; i < args.length; i++) {
     const a = args[i];
     if (a === '-h' || a === '--help') flags.help = true;
+    else if (a === '-v' || a === '--version') flags.version = true;
     else if (a === '--json') flags.json = true;
+    else if (a === '--markdown' || a === '--md') flags.markdown = true;
+    else if (a === '--report' && args[i + 1]) flags.reportFile = path.resolve(args[++i]);
     else if (a === '--net') flags.net = true;
     else if (a === '--dry-run') flags.dryRun = true;
     else if (a === '--init-agents') flags.initAgents = true;
@@ -109,13 +118,30 @@ ${ansi.bold('OPTIONS:')}
   --no-open                Do not auto-open browser window when starting \`ui\`
   --model <name>           Override model name during \`probe\`
   --note <text>            Attach custom objective note to \`handoff\`
+  --markdown               Emit privacy-redacted Markdown diagnostic report (ideal for CI summaries)
+  --report <file.md>       Save privacy-redacted Markdown diagnostic report to disk
   --json                   Emit machine-readable JSON output
+  -v, --version            Print package version
   -h, --help               Show this help message
 `);
 }
 
+function readPackageVersion() {
+  try {
+    const pkgPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'package.json');
+    return JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version || '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
+
 async function main() {
   const { command, flags } = parseArgs(process.argv);
+
+  if (flags.version || command === 'version') {
+    console.log(readPackageVersion());
+    return;
+  }
 
   if (flags.help || command === 'help') {
     printHelp();
@@ -178,10 +204,20 @@ async function main() {
     const host = await analyzeHostHealth(flags.dir, { checkNetwork: flags.net });
     const summary = computeOverallHealth(agent, host);
 
+    if (flags.reportFile) {
+      const md = renderMarkdownReport(flags.dir, agent, host);
+      fs.writeFileSync(flags.reportFile, md, 'utf8');
+    }
+
     if (flags.json) {
       console.log(JSON.stringify({ summary, agent, host }, null, 2));
+    } else if (flags.markdown) {
+      console.log(renderMarkdownReport(flags.dir, agent, host));
     } else {
       console.log(renderDualReport(flags.dir, agent, host));
+      if (flags.reportFile) {
+        console.log(ansi.green(`✔ Saved privacy-redacted Markdown report to: ${flags.reportFile}\n`));
+      }
     }
     return;
   }

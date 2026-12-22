@@ -122,3 +122,10 @@ export function revealCacheDirectory(
   path: string;
   displayPath: string;
 };
+
+export function renderMarkdownReport(
+  rootDir: string,
+  agent: Record<string, unknown>,
+  host: Record<string, unknown>,
+  options?: { homeDir?: string }
+): string;
