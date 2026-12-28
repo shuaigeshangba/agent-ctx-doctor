@@ -2,6 +2,7 @@ export {
   CODEX_AGENTS_HARD_LIMIT_BYTES,
   INSTRUCTION_WARN_BYTES,
   detectProjectStack,
+  scanMarkdownStructure,
   inspectInstructionFiles,
   scanWorkspaceContextBloat,
   detectDegradationSignals,

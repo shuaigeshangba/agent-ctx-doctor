@@ -48,6 +48,7 @@ function parseArgs(argv) {
     maxKb: 32,
     markdown: false,
     reportFile: null,
+    failUnder: null,
     version: false,
     help: false,
   };
@@ -65,6 +66,10 @@ function parseArgs(argv) {
     else if (a === '--json') flags.json = true;
     else if (a === '--markdown' || a === '--md') flags.markdown = true;
     else if (a === '--report' && args[i + 1]) flags.reportFile = path.resolve(args[++i]);
+    else if (a === '--fail-under' && args[i + 1]) {
+      const parsed = Number(args[++i]);
+      if (!Number.isNaN(parsed)) flags.failUnder = Math.max(0, Math.min(100, parsed));
+    }
     else if (a === '--net') flags.net = true;
     else if (a === '--dry-run') flags.dryRun = true;
     else if (a === '--init-agents') flags.initAgents = true;
@@ -120,6 +125,7 @@ ${ansi.bold('OPTIONS:')}
   --note <text>            Attach custom objective note to \`handoff\`
   --markdown               Emit privacy-redacted Markdown diagnostic report (ideal for CI summaries)
   --report <file.md>       Save privacy-redacted Markdown diagnostic report to disk
+  --fail-under <score>     Exit with code 1 if overall health score is below <score> (0-100, for CI gates)
   --json                   Emit machine-readable JSON output
   -v, --version            Print package version
   -h, --help               Show this help message
@@ -218,6 +224,15 @@ async function main() {
       if (flags.reportFile) {
         console.log(ansi.green(`✔ Saved privacy-redacted Markdown report to: ${flags.reportFile}\n`));
       }
+    }
+
+    if (flags.failUnder !== null && summary.overallScore < flags.failUnder) {
+      if (!flags.json) {
+        console.error(
+          ansi.red(`✖ Health gate failed: score ${summary.overallScore}/100 is below --fail-under ${flags.failUnder}.`)
+        );
+      }
+      process.exitCode = 1;
     }
     return;
   }

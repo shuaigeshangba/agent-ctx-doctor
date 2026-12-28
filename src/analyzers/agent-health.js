@@ -18,9 +18,34 @@ const INSTRUCTION_CANDIDATES = [
   { file: 'AGENTS.override.md', agent: 'OpenAI Codex Override', hardLimit: CODEX_AGENTS_HARD_LIMIT_BYTES },
   { file: 'CLAUDE.md', agent: 'Claude Code', hardLimit: 48 * 1024 },
   { file: '.cursorrules', agent: 'Cursor', hardLimit: 40 * 1024 },
+  { file: '.windsurfrules', agent: 'Windsurf', hardLimit: 40 * 1024 },
   { file: 'GEMINI.md', agent: 'Gemini CLI', hardLimit: 48 * 1024 },
   { file: '.github/copilot-instructions.md', agent: 'GitHub Copilot', hardLimit: 32 * 1024 },
 ];
+
+function discoverInstructionCandidates(rootDir) {
+  const candidates = [...INSTRUCTION_CANDIDATES];
+  const cursorRulesDir = path.join(rootDir, '.cursor', 'rules');
+  try {
+    if (fs.existsSync(cursorRulesDir) && fs.statSync(cursorRulesDir).isDirectory()) {
+      const ruleEntries = fs
+        .readdirSync(cursorRulesDir, { withFileTypes: true })
+        .filter((entry) => entry.isFile() && /\.(mdc|md)$/i.test(entry.name))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .slice(0, 25);
+      for (const entry of ruleEntries) {
+        candidates.push({
+          file: `.cursor/rules/${entry.name}`,
+          agent: 'Cursor Project Rule',
+          hardLimit: 40 * 1024,
+        });
+      }
+    }
+  } catch {
+    // ignore unreadable .cursor/rules
+  }
+  return candidates;
+}
 
 const ALWAYS_SKIP_DIRS = new Set([
   '.git',
@@ -231,13 +256,57 @@ function findTruncationLine(content, limitBytes) {
 }
 
 /**
+ * Parse CommonMark fenced code blocks (backticks ```+ or tildes ~~~+) so nested
+ * fences (e.g. ````markdown wrapping ``` examples) and `#` shell comments inside
+ * code blocks do not trigger false unclosed-fence or duplicate-heading warnings.
+ */
+export function scanMarkdownStructure(lines) {
+  let openChar = null;
+  let openLen = 0;
+  let openLine = null;
+  const headings = [];
+
+  for (let idx = 0; idx < lines.length; idx++) {
+    const line = lines[idx];
+    if (openChar === null) {
+      const openMatch = line.match(/^[ ]{0,3}(`{3,}|~{3,})(.*)$/);
+      if (openMatch) {
+        const fence = openMatch[1];
+        const info = openMatch[2] || '';
+        if (fence[0] === '`' && info.includes('`')) continue;
+        openChar = fence[0];
+        openLen = fence.length;
+        openLine = idx + 1;
+        continue;
+      }
+      if (/^#{1,3}\s+/.test(line)) {
+        headings.push(line.replace(/^#{1,3}\s+/, '').trim().toLowerCase());
+      }
+    } else {
+      const closeRx = new RegExp(`^[ ]{0,3}${openChar}{${openLen},}[ \\t]*$`);
+      if (closeRx.test(line)) {
+        openChar = null;
+        openLen = 0;
+        openLine = null;
+      }
+    }
+  }
+
+  return {
+    hasUnclosedFence: openChar !== null,
+    unclosedFenceLine: openLine,
+    headings,
+  };
+}
+
+/**
  * Analyze instruction files for truncation, unclosed code fences, duplicate headings, and contradictions.
  */
 export function inspectInstructionFiles(rootDir) {
   const files = [];
   const findings = [];
 
-  for (const item of INSTRUCTION_CANDIDATES) {
+  for (const item of discoverInstructionCandidates(rootDir)) {
     const fullPath = path.join(rootDir, item.file);
     if (!fs.existsSync(fullPath)) continue;
     const stat = fs.statSync(fullPath);
@@ -248,14 +317,8 @@ export function inspectInstructionFiles(rootDir) {
     const tokens = estimateTokensFromText(content);
     const lines = content.split(/\r?\n/);
 
-    // Check unclosed code fences (causes prompt parser hallucination)
-    const fenceMatches = content.match(/^```/gm) || [];
-    const hasUnclosedFence = fenceMatches.length % 2 !== 0;
-
-    // Check duplicate markdown headings
-    const headings = lines
-      .filter((l) => /^#{1,3}\s+/.test(l))
-      .map((l) => l.replace(/^#{1,3}\s+/, '').trim().toLowerCase());
+    // CommonMark-aware fence and heading scan (ignores `#` comments and shorter inner fences inside code blocks)
+    const { hasUnclosedFence, unclosedFenceLine, headings } = scanMarkdownStructure(lines);
     const seenHeadings = new Set();
     const duplicateHeadings = [];
     for (const h of headings) {
@@ -295,7 +358,7 @@ export function inspectInstructionFiles(rootDir) {
       findings.push({
         id: 'INST_UNCLOSED_FENCE',
         severity: 'warn',
-        title: `${item.file} contains an unclosed Markdown code fence (\`\`\`)`,
+        title: `${item.file} contains an unclosed Markdown code fence (opened at line ${unclosedFenceLine})`,
         detail: `Unclosed fences make coding agents misinterpret active instructions as passive code literals.`,
         fixable: false,
       });

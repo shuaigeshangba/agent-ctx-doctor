@@ -24,6 +24,7 @@ import {
   runFullAutoHeal,
   runGitGuardCheck,
   scanDeveloperCaches,
+  scanMarkdownStructure,
   revealCacheDirectory,
   terminateAgentProcess,
   uninstallGitGuardHook,
@@ -574,7 +575,7 @@ test('Privacy-Redacted Markdown Report & CLI --version: redacts home paths to ~,
 
   try {
     const verOut = execFileSync(process.execPath, [cliPath, '--version'], { encoding: 'utf8' }).trim();
-    assert.equal(verOut, '0.5.1');
+    assert.equal(verOut, '0.5.2');
 
     const agent = analyzeAgentHealth(wsDir);
     const host = await analyzeHostHealth(wsDir, { checkNetwork: false, cpuSampleMs: 40 });
@@ -604,5 +605,74 @@ test('Privacy-Redacted Markdown Report & CLI --version: redacts home paths to ~,
     assert.equal(bodyText.includes(fakeHome), false);
   } finally {
     fs.rmSync(fakeHome, { recursive: true, force: true });
+  }
+});
+
+test('CommonMark Fence Parser, Cursor .mdc Rules & CLI --fail-under Gate (v0.5.2)', () => {
+  const dir = makeTempWorkspace('ctx-v052-');
+  const cliPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'cli.js');
+
+  try {
+    // 1. Nested 4-backtick block containing a 3-backtick example and repeated `# setup` bash comments
+    const nestedMd = [
+      '# AGENTS.md',
+      '## Setup',
+      '````markdown',
+      'Example template:',
+      '```bash',
+      '# Setup',
+      'npm test',
+      '```',
+      '````',
+      '~~~bash',
+      '# Setup',
+      'npm run lint',
+      '~~~',
+    ].join('\n');
+
+    const parsed = scanMarkdownStructure(nestedMd.split('\n'));
+    assert.equal(parsed.hasUnclosedFence, false, '4-backtick outer fence and tilde fence should close cleanly');
+    assert.deepEqual(parsed.headings, ['agents.md', 'setup'], 'Comments inside code fences must not be counted as headings');
+
+    fs.writeFileSync(path.join(dir, 'AGENTS.md'), nestedMd, 'utf8');
+
+    // 2. Discover .cursor/rules/*.mdc and .windsurfrules, catching an unclosed fence in a .mdc file
+    fs.mkdirSync(path.join(dir, '.cursor', 'rules'), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, '.cursor', 'rules', 'frontend.mdc'),
+      '# Frontend Rule\n```tsx\nexport const Broken = () => null;\n',
+      'utf8'
+    );
+    fs.writeFileSync(path.join(dir, '.windsurfrules'), '# Windsurf Rules\n- Keep functions small.\n', 'utf8');
+
+    const report = analyzeAgentHealth(dir);
+    const inspectedFiles = report.instructions.files.map((f) => f.file);
+    assert.ok(inspectedFiles.includes('.windsurfrules'), 'Should discover .windsurfrules');
+    assert.ok(inspectedFiles.includes('.cursor/rules/frontend.mdc'), 'Should discover .cursor/rules/*.mdc');
+
+    const agentsFindings = report.findings.filter((f) => f.title.startsWith('AGENTS.md'));
+    assert.equal(agentsFindings.length, 0, 'Nested fences and bash comments in AGENTS.md must produce zero false positives');
+
+    const cursorFenceFinding = report.findings.find(
+      (f) => f.id === 'INST_UNCLOSED_FENCE' && f.title.includes('.cursor/rules/frontend.mdc')
+    );
+    assert.ok(cursorFenceFinding, 'Should report unclosed fence with opening line in .cursor/rules/frontend.mdc');
+
+    // 3. CLI --fail-under exits 0 when threshold is 0, and exits 1 when threshold exceeds score
+    const passOut = execFileSync(process.execPath, [cliPath, 'check', '--dir', dir, '--json', '--fail-under', '0'], {
+      encoding: 'utf8',
+    });
+    assert.ok(JSON.parse(passOut).summary.overallScore >= 0);
+
+    // Force low score (<99) and assert --fail-under 100 exits non-zero
+    assert.throws(
+      () =>
+        execFileSync(process.execPath, [cliPath, 'check', '--dir', dir, '--fail-under', '100'], {
+          stdio: 'pipe',
+        }),
+      (err) => err.status === 1
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

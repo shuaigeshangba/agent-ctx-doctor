@@ -4,6 +4,15 @@ All notable changes to `agent-ctx-doctor` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.2] - 2026-12-28
+
+### Added
+- Automatic discovery and validation for Cursor project rule files (`.cursor/rules/*.mdc`, `.cursor/rules/*.md`) and Windsurf `.windsurfrules` in `inspectInstructionFiles` and `guard`.
+- `--fail-under <score>` CLI flag for `agent-ctx-doctor check`, exiting with code `1` when the overall health score falls below the specified threshold (`0`-`100`) in CI pipelines.
+
+### Fixed
+- Replaced regex line-counting in Markdown code fence detection with a CommonMark-aware fence scanner (`scanMarkdownStructure`), eliminating false unclosed-fence alerts on nested 4-backtick outer examples and preventing `#` comments inside code blocks from being flagged as duplicate section headings.
+
 ## [0.5.1] - 2026-12-22
 
 ### Added
@@ -50,6 +59,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Initial CLI (`check`, `live`, `fix`, `probe`, `handoff`) and JSON-RPC 2.0 `stdio` MCP server (`mcp`) built with zero external runtime dependencies (`Node.js >= 18`).
 - `AGENTS.md` / `CLAUDE.md` `32 KiB` truncation line detection, workspace Signal-to-Noise Ratio (SNR) analysis, `.codexignore` / `.claudeignore` generation, instruction modularization with automatic `.backup` preservation, and compact `CONTEXT_HANDOFF.md` snapshots.
 
+[0.5.2]: https://github.com/shuaigeshangba/agent-ctx-doctor/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/shuaigeshangba/agent-ctx-doctor/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/shuaigeshangba/agent-ctx-doctor/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/shuaigeshangba/agent-ctx-doctor/compare/v0.4.0...v0.4.1

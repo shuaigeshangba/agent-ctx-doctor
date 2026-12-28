@@ -85,8 +85,8 @@ npx agent-ctx-doctor probe
 # 8. Generate a fresh-session recovery snapshot whenever an agent starts looping
 npx agent-ctx-doctor handoff --note "Finish webhook retry tests"
 
-# 9. Export a privacy-redacted Markdown diagnostic summary (ideal for CI $GITHUB_STEP_SUMMARY or PRs)
-npx agent-ctx-doctor check --markdown
+# 9. Export a privacy-redacted Markdown diagnostic summary (with optional CI score gate)
+npx agent-ctx-doctor check --markdown --fail-under 70
 ```
 
 ## MCP Server Configuration
